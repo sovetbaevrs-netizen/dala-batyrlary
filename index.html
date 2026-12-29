@@ -2,182 +2,251 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#070a10" />
   <title>ДАЛА БАТЫРЛАРЫ 3D — Steppe Heroes</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
     html, body {
-      height: 100%; width: 100%; overflow: hidden;
+      width: 100%; height: 100%; height: 100dvh; overflow: hidden;
       background: #070a10; color: #f8fafc;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      overscroll-behavior: none; touch-action: none;
     }
     .app { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
     canvas#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-    /* Top HUD (in-game) */
+    /* ================= IN-GAME TOP HUD (mobile-optimized) ================= */
     .hud {
       position: absolute; top: 0; left: 0; right: 0; z-index: 15;
       display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
-      background: linear-gradient(180deg, rgba(6,9,15,0.82), rgba(6,9,15,0));
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+      background: linear-gradient(180deg, rgba(6,9,15,0.78), rgba(6,9,15,0));
       pointer-events: none; font-size: 12px; font-weight: 800;
     }
     .hud > * { pointer-events: auto; }
+    .hud-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .hud-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .hp-wrap {
-      display: flex; align-items: center; gap: 6px;
-      background: rgba(10,14,22,0.72); border: 1px solid rgba(251,191,36,0.35);
-      padding: 4px 9px; border-radius: 999px; backdrop-filter: blur(6px);
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(10,14,22,0.68); border: 1px solid rgba(251,191,36,0.34);
+      padding: 4px 8px; border-radius: 999px; backdrop-filter: blur(8px);
     }
-    .hp-bar { width: 78px; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid rgba(244,63,94,0.55); }
-    .hp-fill { height: 100%; background: linear-gradient(90deg, #e11d48, #fb7185); width: 100%; transition: width 0.12s; }
+    .hp-bar { width: clamp(58px, 18vw, 96px); height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid rgba(244,63,94,0.55); }
+    .hp-fill { height: 100%; background: linear-gradient(90deg, #be123c, #fb7185); width: 100%; transition: width 0.12s; }
     .pill {
-      background: rgba(10,14,22,0.72); border: 1px solid rgba(251,191,36,0.32);
-      padding: 4px 9px; border-radius: 999px; backdrop-filter: blur(6px); white-space: nowrap;
+      background: rgba(10,14,22,0.68); border: 1px solid rgba(251,191,36,0.30);
+      padding: 4px 8px; border-radius: 999px; backdrop-filter: blur(8px);
+      white-space: nowrap; font-variant-numeric: tabular-nums;
     }
     .icon-btn {
-      background: rgba(10,14,22,0.76); border: 1px solid rgba(251,191,36,0.35);
-      color: #fde68a; border-radius: 10px; padding: 5px 9px; font-size: 12px; font-weight: 800; cursor: pointer;
+      min-width: 34px; height: 34px; padding: 0 9px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(10,14,22,0.72); border: 1px solid rgba(251,191,36,0.36);
+      color: #fde68a; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+      backdrop-filter: blur(8px);
     }
-    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn:active { transform: scale(0.92); }
 
-    /* Boss bar */
-    #bossBar {
-      position: absolute; top: max(78px, calc(env(safe-area-inset-top) + 70px)); left: 50%; transform: translateX(-50%);
-      width: min(350px, 86%); z-index: 14;
-      background: rgba(18,8,10,0.82); padding: 6px 12px; border-radius: 12px;
-      border: 1px solid rgba(239,68,68,0.68); backdrop-filter: blur(6px);
+    /* Level progress thin bar across top */
+    #progTrack {
+      position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 16;
+      background: rgba(255,255,255,0.12); pointer-events: none;
     }
-    #bossFill { height: 9px; background: linear-gradient(90deg, #dc2626, #f59e0b, #fde047); border-radius: 999px; width: 100%; transition: width 0.1s; }
+    #progFill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #4ade80); transition: width 0.15s; }
 
-    /* Map badge */
+    /* Map badge & Boss bar (strictly non-overlapping) */
     #mapTag {
-      position: absolute; top: max(48px, calc(env(safe-area-inset-top) + 42px)); left: 50%; transform: translateX(-50%); z-index: 12;
-      font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.9);
-      background: rgba(8,12,20,0.58); padding: 3px 11px; border-radius: 999px;
+      position: absolute; top: max(46px, calc(env(safe-area-inset-top) + 40px)); left: 50%; transform: translateX(-50%); z-index: 12;
+      font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.92);
+      background: rgba(8,12,20,0.52); padding: 3px 11px; border-radius: 999px;
       border: 1px solid rgba(251,191,36,0.28); pointer-events: none; white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+    #bossBar {
+      position: absolute; top: max(74px, calc(env(safe-area-inset-top) + 68px)); left: 50%; transform: translateX(-50%);
+      width: min(340px, 88vw); z-index: 14;
+      background: rgba(18,8,10,0.82); padding: 6px 12px; border-radius: 12px;
+      border: 1px solid rgba(239,68,68,0.68); backdrop-filter: blur(8px);
+    }
+    #bossFill { height: 9px; background: linear-gradient(90deg, #b91c1c, #f97316, #fde047); border-radius: 999px; width: 100%; transition: width 0.1s; }
+
+    /* Combo badge */
+    #comboBadge {
+      position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(172px, calc(env(safe-area-inset-bottom) + 162px));
+      z-index: 14; font-size: 18px; font-weight: 900; color: #fde047;
+      text-shadow: 0 2px 0 #78350f, 0 0 18px rgba(251,191,36,0.75);
+      pointer-events: none; transition: transform 0.1s;
     }
 
-    /* Controls (in-game) */
+    /* ================= THUMB-ZONE CONTROLS ================= */
     #joystick {
-      position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 16px;
-      width: 126px; height: 126px; z-index: 16; touch-action: none;
+      position: absolute;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: max(14px, env(safe-area-inset-left));
+      width: clamp(114px, 31vw, 138px); height: clamp(114px, 31vw, 138px);
+      z-index: 16; touch-action: none;
     }
     #joyBase {
       width: 100%; height: 100%; border-radius: 50%;
-      background: radial-gradient(circle, rgba(251,191,36,0.16), rgba(0,0,0,0.52));
-      border: 2px solid rgba(251,191,36,0.58); position: relative;
-      box-shadow: 0 0 22px rgba(251,191,36,0.18), inset 0 0 18px rgba(0,0,0,0.5);
+      background: radial-gradient(circle, rgba(251,191,36,0.12) 0%, rgba(7,10,16,0.44) 72%);
+      border: 2px solid rgba(251,191,36,0.48); position: relative;
+      box-shadow: 0 0 24px rgba(0,0,0,0.35), inset 0 0 18px rgba(0,0,0,0.45);
+    }
+    #joyBase::before {
+      content: '▲'; position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+      font-size: 9px; color: rgba(253,224,71,0.55);
+    }
+    #joyBase::after {
+      content: '▼'; position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+      font-size: 9px; color: rgba(253,224,71,0.55);
     }
     #joyKnob {
-      width: 54px; height: 54px; border-radius: 50%;
-      background: radial-gradient(circle at 32% 28%, #fef08a, #f59e0b 60%, #92400e);
-      border: 2px solid #fef9c3; position: absolute; left: 50%; top: 50%;
+      width: 44%; height: 44%; border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #fef9c3, #f59e0b 58%, #92400e);
+      border: 2px solid rgba(254,249,195,0.9); position: absolute; left: 50%; top: 50%;
       transform: translate(-50%, -50%); pointer-events: none;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
     }
+
     .actions {
-      position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); right: 14px;
-      display: grid; grid-template-columns: 1fr 1fr; gap: 9px; z-index: 16;
+      position: absolute;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      right: max(12px, env(safe-area-inset-right));
+      display: grid; grid-template-columns: auto auto; gap: 8px; align-items: end;
+      z-index: 16;
     }
     .act {
-      min-width: 74px; height: 58px; padding: 0 12px; border-radius: 16px;
-      font-weight: 900; font-size: 13px; color: #fff; cursor: pointer;
+      border-radius: 18px; font-weight: 900; color: #fff; cursor: pointer;
       border: 2px solid rgba(255,255,255,0.28);
-      background: rgba(12,18,28,0.72); backdrop-filter: blur(6px);
-      box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+      background: rgba(10,16,26,0.68); backdrop-filter: blur(8px);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.42);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      touch-action: manipulation;
     }
-    .act.ult { border-color: #fbbf24; color: #fde68a; grid-column: span 2; height: 44px; background: rgba(45,28,6,0.76); }
-    .act.ult.ready { background: linear-gradient(135deg, #f59e0b, #d97706); color: #111827; box-shadow: 0 0 24px rgba(251,191,36,0.7); animation: pulse 0.9s infinite alternate; }
-    .act.atk { border-color: #fb7185; color: #ffe4e6; background: rgba(70,12,24,0.75); }
-    .act.jmp { border-color: #38bdf8; color: #e0f2fe; background: rgba(10,36,56,0.75); }
-    .act:active { transform: scale(0.92); }
+    .act.ult {
+      grid-column: span 2; height: 44px; border-radius: 14px; font-size: 12px;
+      border-color: rgba(251,191,36,0.75); color: #fde68a; background: rgba(45,28,6,0.72);
+      flex-direction: row; gap: 6px; padding: 0 14px;
+    }
+    .act.ult.ready {
+      background: linear-gradient(135deg, #fbbf24, #d97706); color: #111827;
+      box-shadow: 0 0 26px rgba(251,191,36,0.75); animation: pulse 0.85s infinite alternate;
+    }
+    .act.jmp {
+      width: 66px; height: 64px; font-size: 11px;
+      border-color: rgba(56,189,248,0.72); color: #e0f2fe; background: rgba(10,36,56,0.68);
+    }
+    .act.atk {
+      width: 86px; height: 78px; font-size: 13px; border-radius: 22px;
+      border-color: rgba(251,113,133,0.85); color: #ffe4e6;
+      background: radial-gradient(circle at 35% 30%, rgba(190,18,60,0.82), rgba(76,5,25,0.82));
+    }
+    .act .emo { font-size: 20px; line-height: 1; }
+    .act:active { transform: scale(0.91); }
     @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.04); } }
 
-    /* Menu Overlay (transparent in center so LIVE 3D Batyr Turntable shines through!) */
+    /* ================= MENU OVERLAY (Hero Stage Maximized!) ================= */
     #menuOverlay {
       position: absolute; inset: 0; z-index: 20;
       display: flex; flex-direction: column; justify-content: space-between;
-      padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
       pointer-events: none;
     }
     #menuOverlay button, #menuOverlay .interactive { pointer-events: auto; }
-    .menu-top { display: flex; flex-direction: column; gap: 6px; align-items: center; }
-    .top-bar { width: 100%; max-width: 520px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .menu-top { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+    .top-bar { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .title-box { text-align: center; }
     .title-box h1 {
-      font-size: clamp(22px, 5vw, 32px); font-weight: 900; color: #fde047; letter-spacing: 1px;
-      text-shadow: 0 3px 0 #78350f, 0 0 28px rgba(251,191,36,0.65);
+      font-size: clamp(21px, 5.4vw, 30px); font-weight: 900; color: #fde047; letter-spacing: 0.8px;
+      text-shadow: 0 3px 0 #78350f, 0 0 26px rgba(251,191,36,0.65); line-height: 1.05;
     }
-    .title-box p {
-      font-size: 11px; color: #fef3c7; text-transform: uppercase; letter-spacing: 1.5px;
-      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+    .hint-spin {
+      font-size: 10px; font-weight: 700; color: rgba(254,243,199,0.82); text-align: center;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.92);
     }
 
-    /* Carousel left/right arrows floating around the 3D hero stage */
     .car-arrows {
-      width: 100%; max-width: 560px; margin: 0 auto;
-      display: flex; justify-content: space-between; align-items: center;
-      pointer-events: none; padding: 0 2px;
+      width: 100%; max-width: 600px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
     }
     .car-arrow {
-      width: 48px; height: 48px; border-radius: 50%; border: 2px solid #fbbf24;
-      background: rgba(10,15,24,0.72); color: #fde68a; font-size: 20px; font-weight: 900;
-      cursor: pointer; backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+      width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fbbf24;
+      background: rgba(10,15,24,0.68); color: #fde68a; font-size: 19px; font-weight: 900;
+      cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 18px rgba(0,0,0,0.45);
     }
     .car-arrow:active { transform: scale(0.9); }
 
-    /* Bottom hero sheet */
+    /* Sleek compact bottom card (leaves huge window for 3D hero!) */
     .menu-bottom {
-      width: 100%; max-width: 480px; margin: 0 auto;
-      background: linear-gradient(180deg, rgba(10,14,22,0.74), rgba(8,12,18,0.92));
+      width: 100%; max-width: 460px; margin: 0 auto;
+      background: linear-gradient(180deg, rgba(10,15,24,0.68), rgba(7,10,16,0.90));
       border: 1px solid rgba(251,191,36,0.34); border-radius: 20px;
-      padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
-      backdrop-filter: blur(10px); box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+      padding: 10px 11px; display: flex; flex-direction: column; gap: 7px;
+      backdrop-filter: blur(12px); box-shadow: 0 12px 36px rgba(0,0,0,0.55);
     }
     .hero-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .hero-header b { font-size: 16px; color: #fde68a; }
-    .hero-header .wtag { font-size: 11px; color: #bae6fd; background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.35); padding: 2px 8px; border-radius: 999px; }
+    .hero-header b { font-size: 15px; color: #fde68a; }
+    .wtag { font-size: 10px; font-weight: 700; color: #bae6fd; background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.35); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .st-box { font-size: 10px; font-weight: 700; color: #cbd5e1; }
-    .st-bar { height: 6px; background: rgba(15,23,42,0.85); border-radius: 999px; overflow: hidden; margin-top: 3px; }
-    .st-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #4ade80); }
+    .st-bar { height: 6px; background: rgba(15,23,42,0.85); border-radius: 999px; overflow: hidden; margin-top: 2px; }
+    .st-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #4ade80); transition: width 0.25s; }
 
-    .levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
-    .lvl-btn {
-      padding: 7px 2px; border-radius: 9px; border: 1px solid #334155;
-      background: rgba(20,28,43,0.9); color: #e2e8f0; font-weight: 800; font-size: 12px; cursor: pointer;
+    /* Horizontal swipeable level strip for mobile ergonomics */
+    .levels {
+      display: flex; gap: 6px; overflow-x: auto; padding: 2px 1px;
+      scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none;
     }
-    .lvl-btn.active { background: #f59e0b; color: #111827; border-color: #fde68a; }
+    .levels::-webkit-scrollbar { display: none; }
+    .lvl-btn {
+      flex: 0 0 46px; height: 38px; border-radius: 10px; border: 1px solid #334155;
+      background: rgba(20,28,43,0.92); color: #e2e8f0; font-weight: 800; font-size: 12px;
+      cursor: pointer; scroll-snap-align: center;
+    }
+    .lvl-btn.active { background: linear-gradient(135deg, #fbbf24, #d97706); color: #111827; border-color: #fef08a; box-shadow: 0 0 12px rgba(251,191,36,0.45); }
     .lvl-btn.boss { border-color: #ef4444; color: #fca5a5; }
     .lvl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-    .row-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+    .row-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .btn-main {
-      width: 100%; padding: 12px; border-radius: 13px; border: none;
-      background: linear-gradient(135deg, #fbbf24, #d97706); color: #111827;
+      width: 100%; min-height: 46px; padding: 11px; border-radius: 14px; border: none;
+      background: linear-gradient(135deg, #fde047, #f59e0b 55%, #d97706); color: #111827;
       font-weight: 900; font-size: 15px; cursor: pointer;
-      box-shadow: 0 4px 20px rgba(245,158,11,0.42);
+      box-shadow: 0 4px 22px rgba(245,158,11,0.45);
     }
     .btn-main:active { transform: scale(0.97); }
     .btn-sec {
-      width: 100%; padding: 9px 8px; border-radius: 11px; border: 1px solid rgba(148,163,184,0.3);
-      background: rgba(20,28,43,0.88); color: #e2e8f0; font-weight: 700; font-size: 12px; cursor: pointer;
+      width: 100%; min-height: 38px; padding: 8px 6px; border-radius: 11px;
+      border: 1px solid rgba(148,163,184,0.3); background: rgba(20,28,43,0.88);
+      color: #e2e8f0; font-weight: 700; font-size: 11px; cursor: pointer;
     }
-    .btn-sec.gold { border-color: rgba(251,191,36,0.5); color: #fde68a; }
+    .btn-sec.gold { border-color: rgba(251,191,36,0.52); color: #fde68a; }
+
+    /* Landscape phone optimization: dock hero card to right side */
+    @media (orientation: landscape) and (max-height: 540px) {
+      #menuOverlay { display: grid; grid-template-columns: 1fr 290px; grid-template-rows: auto 1fr; gap: 8px; }
+      .menu-top { grid-column: 1; grid-row: 1; align-items: flex-start; }
+      .title-box { text-align: left; }
+      .car-arrows { grid-column: 1; grid-row: 2; align-self: center; max-width: 100%; }
+      .menu-bottom { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; max-width: 290px; }
+      #joystick { width: 106px; height: 106px; bottom: 12px; }
+      .act.atk { width: 76px; height: 68px; }
+      .act.jmp { width: 58px; height: 56px; }
+    }
 
     /* End modal */
     .overlay-modal {
       position: absolute; inset: 0; z-index: 30;
       display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(5,8,14,0.72); backdrop-filter: blur(6px);
+      background: rgba(5,8,14,0.74); backdrop-filter: blur(8px);
     }
     .modal-card {
-      width: 100%; max-width: 340px; background: #101725;
+      width: 100%; max-width: 340px; background: #0f1624;
       border: 2px solid #fbbf24; border-radius: 22px; padding: 20px; text-align: center;
-      display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,0.7);
-    }
-    .hint-spin {
-      font-size: 10px; color: rgba(254,243,199,0.75); text-align: center;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+      display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,0.75);
     }
     .hidden { display: none !important; }
   </style>
@@ -186,17 +255,24 @@
   <div class="app">
     <canvas id="cv"></canvas>
 
+    <!-- Thin top finish progress line -->
+    <div id="progTrack" class="hidden"><div id="progFill"></div></div>
+
     <!-- In-game HUD -->
     <div class="hud hidden" id="gameHud">
-      <div class="hp-wrap">
-        <span style="color:#fb7185">HP</span>
-        <div class="hp-bar"><div class="hp-fill" id="hpFill"></div></div>
-        <span id="hpTxt">160</span>
+      <div class="hud-left">
+        <div class="hp-wrap">
+          <span style="color:#fb7185">HP</span>
+          <div class="hp-bar"><div class="hp-fill" id="hpFill"></div></div>
+          <span id="hpTxt">165</span>
+        </div>
+        <span class="pill" id="lvlBadge">УР. 1</span>
       </div>
-      <span class="pill" id="lvlBadge">УР. 1</span>
-      <span class="pill" style="color:#86efac">🏁 <b id="progTxt">0%</b></span>
-      <span class="pill" style="color:#fde68a">$<b id="coinTxt">0</b></span>
-      <button class="icon-btn" id="toMenuBtn" title="Меню">☰</button>
+      <div class="hud-right">
+        <span class="pill" style="color:#86efac">🏁 <b id="progTxt">0%</b></span>
+        <span class="pill" style="color:#fde68a">$<b id="coinTxt">0</b></span>
+        <button class="icon-btn" id="toMenuBtn" title="Меню">☰</button>
+      </div>
     </div>
 
     <div id="mapTag" class="hidden">1. Ұлы Дала</div>
@@ -208,29 +284,31 @@
       <div id="bossFill"></div>
     </div>
 
-    <!-- In-game Controls -->
+    <div id="comboBadge" class="hidden">x2</div>
+
+    <!-- Ergonomic Thumb-Zone Controls -->
     <div id="joystick" class="hidden"><div id="joyBase"><div id="joyKnob"></div></div></div>
     <div class="actions hidden" id="actBar">
-      <button class="act ult" id="ultBtn">⚡ УЛЬТА: <span id="ultTxt">0%</span></button>
-      <button class="act jmp" id="jmpBtn">⤴ ПРЫЖОК</button>
-      <button class="act atk" id="atkBtn">⚔️ КОМБО</button>
+      <button class="act ult" id="ultBtn"><span>⚡</span><span id="ultLabel">УЛЬТА</span> <b id="ultTxt">0%</b></button>
+      <button class="act jmp" id="jmpBtn"><span class="emo">⤴</span><span id="jmpLabel">ПРЫЖОК</span></button>
+      <button class="act atk" id="atkBtn"><span class="emo">⚔️</span><span id="atkLabel">КОМБО</span></button>
     </div>
 
-    <!-- FIRST PAGE: Full 3D Hero Select Turntable -->
+    <!-- FIRST PAGE: Fullscreen Realistic 3D Hero Select Turntable -->
     <div id="menuOverlay">
       <div class="menu-top">
         <div class="top-bar">
           <span class="pill" style="color:#fde68a">🪙 $<b id="menuCoins">0</b></span>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:5px;">
+            <button class="icon-btn" id="gfxBtn">HI</button>
             <button class="icon-btn" id="sndBtn">🔊</button>
             <button class="icon-btn" id="langBtn">RU</button>
           </div>
         </div>
         <div class="title-box">
           <h1 id="tTitle">ДАЛА БАТЫРЛАРЫ 3D</h1>
-          <p id="tSub">Battletoads 3D Beat 'em Up • Крути батыра пальцем</p>
+          <div class="hint-spin" id="tSpinHint">⟲ Потяни по центру, чтобы покрутить 3D-батыра</div>
         </div>
-        <div class="hint-spin" id="tSpinHint">⟲ Потяни по центру, чтобы покрутить 3D-батыра</div>
       </div>
 
       <div class="car-arrows">
@@ -242,19 +320,19 @@
         <div class="hero-header">
           <div>
             <b id="selName">Қабанбай батыр</b>
-            <div style="font-size:10px;color:#fbbf24" id="selLvlTag">УР. БАТЫРА: 1</div>
+            <span style="font-size:10px;color:#fbbf24;margin-left:6px" id="selLvlTag">УР. 1</span>
           </div>
           <span class="wtag" id="selWeapon">Қылыш (Меч)</span>
         </div>
         <div class="stats-grid">
-          <div class="st-box">HP <span id="stHpN">160</span><div class="st-bar"><div class="st-fill" id="stHp"></div></div></div>
-          <div class="st-box"><span id="lblDmg">СИЛА</span> <span id="stDmgN">28</span><div class="st-bar"><div class="st-fill" id="stDmg"></div></div></div>
-          <div class="st-box"><span id="lblSpd">СКОР.</span> <span id="stSpdN">3.9</span><div class="st-bar"><div class="st-fill" id="stSpd"></div></div></div>
+          <div class="st-box">HP <b id="stHpN">165</b><div class="st-bar"><div class="st-fill" id="stHp"></div></div></div>
+          <div class="st-box"><span id="lblDmg">СИЛА</span> <b id="stDmgN">28</b><div class="st-bar"><div class="st-fill" id="stDmg"></div></div></div>
+          <div class="st-box"><span id="lblSpd">СКОР.</span> <b id="stSpdN">3.9</b><div class="st-bar"><div class="st-fill" id="stSpd"></div></div></div>
         </div>
         <div class="levels" id="levelGrid"></div>
         <button class="btn-main" id="playBtn">⚔️ В БОЙ — УР. 1</button>
         <div class="row-btns">
-          <button class="btn-sec" id="upgBtn">⬆ Прокачка ($80)</button>
+          <button class="btn-sec" id="upgBtn">⬆ Прокачка ($105)</button>
           <button class="btn-sec gold" id="freeCoinBtn">▶ +$150 монет</button>
         </div>
       </div>
@@ -278,38 +356,38 @@
     // =========================================================================
     const I18N = {
       ru: {
-        title: 'ДАЛА БАТЫРЛАРЫ 3D', sub: "3D Beat 'em Up • Исторические батыры",
-        spin: '⟲ Потяни по центру, чтобы покрутить 3D-батыра',
-        fight: 'В БОЙ — УР.', dmg: 'СИЛА', spd: 'СКОР.', heroLvl: 'УР. БАТЫРА:',
+        title: 'ДАЛА БАТЫРЛАРЫ 3D', spin: '⟲ Потяни по центру, чтобы покрутить 3D-батыра',
+        fight: 'В БОЙ — УР.', dmg: 'СИЛА', spd: 'СКОР.', heroLvl: 'УР.',
         upg: '⬆ Прокачка', win: 'ПОБЕДА!', lose: 'БАТЫР ПАЛ',
         next: 'СЛЕДУЮЩИЙ УРОВЕНЬ', retry: 'ЕЩЁ РАЗ', menu: 'МЕНЮ',
         x2: '▶ ×2 НАГРАДА', revive: '▶ ВТОРОЙ ШАНС', finish: 'ФИНИШ',
-        combo: '⚔️ КОМБО', jump: '⤴ ПРЫЖОК', ult: '⚡ УЛЬТА', ultWord: 'ҚАЗАҚША!'
+        combo: 'КОМБО', jump: 'ПРЫЖОК', ult: 'УЛЬТА', ultWord: 'ҚАЗАҚША!', smash: 'СОКРУШЕНИЕ!'
       },
       kz: {
-        title: 'ДАЛА БАТЫРЛАРЫ 3D', sub: "3D Beat 'em Up • Тарихи батырлар",
-        spin: '⟲ 3D-батырды бұру үшін ортадан сүйре',
-        fight: 'ҰРЫСҚА — ДЕҢ.', dmg: 'КҮШ', spd: 'ЖЫЛД.', heroLvl: 'БАТЫР ДЕҢ.:',
+        title: 'ДАЛА БАТЫРЛАРЫ 3D', spin: '⟲ 3D-батырды бұру үшін ортадан сүйре',
+        fight: 'ҰРЫСҚА — ДЕҢ.', dmg: 'КҮШ', spd: 'ЖЫЛД.', heroLvl: 'ДЕҢ.',
         upg: '⬆ Күшейту', win: 'ЖЕҢІС!', lose: 'БАТЫР ҚҰЛАДЫ',
         next: 'КЕЛЕСІ ДЕҢГЕЙ', retry: 'ҚАЙТАЛАУ', menu: 'МӘЗІР',
         x2: '▶ ×2 СЫЙАҚЫ', revive: '▶ ЕКІНШІ МҮМКІНДІК', finish: 'МӘРЕ',
-        combo: '⚔️ СОҚҚЫ', jump: '⤴ СЕКІРУ', ult: '⚡ ҚУАТ', ultWord: 'АЛҒА!'
+        combo: 'СОҚҚЫ', jump: 'СЕКІРУ', ult: 'ҚУАТ', ultWord: 'АЛҒА!', smash: 'ҚИРАТУ!'
       },
       en: {
-        title: 'STEPPE HEROES 3D', sub: "3D Beat 'em Up • Historic Batyrs",
-        spin: '⟲ Drag center to spin the 3D batyr',
-        fight: 'FIGHT — LVL', dmg: 'ATK', spd: 'SPD', heroLvl: 'HERO LVL:',
+        title: 'STEPPE HEROES 3D', spin: '⟲ Drag center to spin the 3D batyr',
+        fight: 'FIGHT — LVL', dmg: 'ATK', spd: 'SPD', heroLvl: 'LV.',
         upg: '⬆ Upgrade', win: 'VICTORY!', lose: 'BATYR FELL',
         next: 'NEXT LEVEL', retry: 'RETRY', menu: 'MENU',
         x2: '▶ ×2 REWARD', revive: '▶ REVIVE', finish: 'FINISH',
-        combo: '⚔️ COMBO', jump: '⤴ JUMP', ult: '⚡ ULT', ultWord: 'STRIKE!'
+        combo: 'COMBO', jump: 'JUMP', ult: 'ULT', ultWord: 'STRIKE!', smash: 'SMASH!'
       }
     };
     const LANGS = ['ru', 'kz', 'en'];
     let langIdx = 0;
 
+    // Haptics helper for phones
+    const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch (_) {} };
+
     // =========================================================================
-    //  SYNTHESIZED SOUND EFFECTS (Web Audio API, 100% offline)
+    //  SYNTHESIZED SFX (Web Audio API, 100% offline)
     // =========================================================================
     const SFX = {
       on: true, ctx: null,
@@ -328,60 +406,61 @@
         g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(0.001, n + dur);
         o.connect(g); g.connect(this.ctx.destination); o.start(n); o.stop(n + dur);
       },
-      slash(heavy) { this.tone(heavy ? 180 : 340, heavy ? 55 : 110, heavy ? 0.16 : 0.09, 'sawtooth', heavy ? 0.11 : 0.06); },
-      hit(heavy) { this.tone(heavy ? 140 : 220, 42, heavy ? 0.15 : 0.08, 'square', heavy ? 0.12 : 0.07); },
-      hurt() { this.tone(160, 65, 0.14, 'sawtooth', 0.1); },
-      jump() { this.tone(220, 440, 0.12, 'sine', 0.06); },
-      ult() { this.tone(110, 420, 0.25, 'sawtooth', 0.12); setTimeout(() => this.tone(520, 90, 0.35, 'triangle', 0.13), 120); },
-      win() { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.01, 0.22, 'triangle', 0.08), i * 90)); },
-      ui() { this.tone(420, 560, 0.06, 'sine', 0.05); }
+      slash(heavy) { this.tone(heavy ? 185 : 360, heavy ? 52 : 110, heavy ? 0.17 : 0.08, 'sawtooth', heavy ? 0.11 : 0.055); },
+      hit(heavy) { this.tone(heavy ? 135 : 230, 40, heavy ? 0.16 : 0.09, 'square', heavy ? 0.12 : 0.07); },
+      hurt() { this.tone(150, 58, 0.15, 'sawtooth', 0.1); },
+      jump() { this.tone(220, 430, 0.11, 'sine', 0.055); },
+      ult() { this.tone(105, 420, 0.25, 'sawtooth', 0.12); setTimeout(() => this.tone(540, 82, 0.36, 'triangle', 0.13), 120); },
+      win() { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.01, 0.22, 'triangle', 0.08), i * 88)); },
+      ui() { this.tone(420, 560, 0.06, 'sine', 0.045); }
     };
 
     // =========================================================================
-    //  HEROES & 12 UNIQUE 3D STEPPE MAPS
+    //  HEROES & 12 UNIQUE 3D STEPPE MAPS (Rich Atmospheric Palettes)
     // =========================================================================
     const HEROES = [
-      { id: 'kabanbay',  name: 'Қабанбай батыр',  weapon: 'Қылыш (Меч)',     type: 'sword', armor: '#d97706', trim: '#fef08a', cloth: '#7c2d12', cape: '#b91c1c', skin: '#e0b084', metal: '#cbd5e1', plume: '#ef4444', hp: 165, dmg: 28, spd: 3.9, range: 2.35, beard: true,  bulk: 1.06 },
-      { id: 'bogenbay',  name: 'Бөгенбай батыр',  weapon: 'Найза (Копьё)',   type: 'spear', armor: '#0284c7', trim: '#e0f2fe', cloth: '#1e3a8a', cape: '#1d4ed8', skin: '#dfb186', metal: '#e2e8f0', plume: '#38bdf8', hp: 150, dmg: 26, spd: 4.1, range: 3.05, beard: true,  bulk: 0.98 },
-      { id: 'nauryzbay', name: 'Наурызбай батыр', weapon: 'Шоқпар (Булава)', type: 'mace',  armor: '#be123c', trim: '#fcd34d', cloth: '#4c0519', cape: '#9f1239', skin: '#d8a478', metal: '#94a3b8', plume: '#f59e0b', hp: 190, dmg: 38, spd: 3.6, range: 2.25, beard: true,  bulk: 1.22 },
-      { id: 'rayimbek',  name: 'Райымбек батыр',  weapon: 'Сабля + Щит',     type: 'shield',armor: '#15803d', trim: '#fde047', cloth: '#14532d', cape: '#166534', skin: '#e6b88d', metal: '#f1f5f9', plume: '#facc15', hp: 160, dmg: 25, spd: 4.4, range: 2.2,  beard: false, bulk: 1.00 },
-      { id: 'bayan',     name: 'Баян батыр',      weapon: 'Садақ (Лук)',     type: 'bow',   armor: '#6d28d9', trim: '#f5d0fe', cloth: '#3b0764', cape: '#7e22ce', skin: '#e3b68a', metal: '#e2e8f0', plume: '#e879f9', hp: 135, dmg: 24, spd: 4.3, range: 9.0,  beard: false, bulk: 0.94 }
+      { id: 'kabanbay',  name: 'Қабанбай батыр',  weapon: 'Қылыш (Меч)',     type: 'sword',  armor: '#b45309', armor2: '#78350f', trim: '#f5d061', cloth: '#451a03', cape: '#991b1b', skin: '#dca87a', metal: '#cbd5e1', plume: '#dc2626', hp: 165, dmg: 28, spd: 3.9, range: 2.4,  beard: true,  bulk: 1.06 },
+      { id: 'bogenbay',  name: 'Бөгенбай батыр',  weapon: 'Найза (Копьё)',   type: 'spear',  armor: '#0369a1', armor2: '#0c4a6e', trim: '#e0f2fe', cloth: '#172554', cape: '#1e40af', skin: '#d9a478', metal: '#dce4ed', plume: '#38bdf8', hp: 150, dmg: 26, spd: 4.1, range: 3.1,  beard: true,  bulk: 0.99 },
+      { id: 'nauryzbay', name: 'Наурызбай батыр', weapon: 'Шоқпар (Булава)', type: 'mace',   armor: '#9f1239', armor2: '#4c0519', trim: '#fbbf24', cloth: '#3b0a14', cape: '#881337', skin: '#d49a6e', metal: '#94a3b8', plume: '#f59e0b', hp: 190, dmg: 38, spd: 3.6, range: 2.3,  beard: true,  bulk: 1.20 },
+      { id: 'rayimbek',  name: 'Райымбек батыр',  weapon: 'Сабля + Щит',     type: 'shield', armor: '#166534', armor2: '#052e16', trim: '#facc15', cloth: '#14532d', cape: '#15803d', skin: '#e0b085', metal: '#e2e8f0', plume: '#fde047', hp: 160, dmg: 25, spd: 4.4, range: 2.25, beard: false, bulk: 1.00 },
+      { id: 'bayan',     name: 'Баян батыр',      weapon: 'Садақ (Лук)',     type: 'bow',    armor: '#5b21b6', armor2: '#2e1065', trim: '#f5d0fe', cloth: '#3b0764', cape: '#6b21a8', skin: '#dfb186', metal: '#e2e8f0', plume: '#e879f9', hp: 135, dmg: 24, spd: 4.3, range: 9.0,  beard: false, bulk: 0.94 }
     ];
 
     const MAPS = [
-      { name: '1. Ұлы Дала',      skyT: '#1d4ed8', skyM: '#ea580c', skyB: '#fbbf24', fog: '#f59e0b', sun: '#fef08a', mtn1: '#4338ca', mtn2: '#9a3412', road: '#a16207', road2: '#854d0e', turf: '#4d7c0f', prop: 'yurt',   weather: 'dust',  light: [0.6, 0.7, 0.4], amb: 0.42 },
-      { name: '2. Тау етегі',     skyT: '#0f172a', skyM: '#0284c7', skyB: '#bae6fd', fog: '#7dd3fc', sun: '#ffffff', mtn1: '#475569', mtn2: '#334155', road: '#78716c', road2: '#57534e', turf: '#166534', prop: 'pine',   weather: 'dust',  light: [0.5, 0.85, 0.3], amb: 0.45 },
-      { name: '3. Көне мазар',    skyT: '#050510', skyM: '#312e81', skyB: '#7e22ce', fog: '#4c1d95', sun: '#e2e8f0', mtn1: '#1e1b4b', mtn2: '#2e1065', road: '#475569', road2: '#334155', turf: '#1e1b4b', prop: 'mazar',  weather: 'stars', light: [0.3, 0.8, 0.5], amb: 0.36 },
-      { name: '4. Қызыл құм',     skyT: '#7c2d12', skyM: '#c2410c', skyB: '#fdba74', fog: '#ea580c', sun: '#fef08a', mtn1: '#9a3412', mtn2: '#7c2d12', road: '#d97706', road2: '#b45309', turf: '#92400e', prop: 'dune',   weather: 'sand',  light: [0.7, 0.7, 0.25], amb: 0.44 },
-      { name: '5. Балбал тас',    skyT: '#042f2e', skyM: '#0f766e', skyB: '#5eead4', fog: '#14b8a6', sun: '#ecfeff', mtn1: '#115e59', mtn2: '#0f766e', road: '#57534e', road2: '#44403c', turf: '#065f46', prop: 'balbal', weather: 'dust',  light: [0.4, 0.8, 0.5], amb: 0.42 },
-      { name: '6. Отты шатқал',   skyT: '#2b0505', skyM: '#991b1b', skyB: '#f97316', fog: '#b91c1c', sun: '#fde047', mtn1: '#450a0a', mtn2: '#7f1d1d', road: '#5c2d16', road2: '#3f1d0d', turf: '#291515', prop: 'torch',  weather: 'ember', light: [0.5, 0.65, 0.5], amb: 0.35 },
-      { name: '7. Қарлы асу',     skyT: '#334155', skyM: '#64748b', skyB: '#f1f5f9', fog: '#cbd5e1', sun: '#ffffff', mtn1: '#64748b', mtn2: '#475569', road: '#cbd5e1', road2: '#94a3b8', turf: '#e2e8f0', prop: 'snow',   weather: 'snow',  light: [0.4, 0.9, 0.4], amb: 0.54 },
-      { name: '8. Түнгі көл',     skyT: '#020617', skyM: '#0c4a6e', skyB: '#0ea5e9', fog: '#0369a1', sun: '#e0f2fe', mtn1: '#0f172a', mtn2: '#1e3a8a', road: '#334155', road2: '#1e293b', turf: '#0369a1', prop: 'reed',   weather: 'stars', light: [0.3, 0.85, 0.4], amb: 0.38 },
-      { name: '9. Қара орман',    skyT: '#021a0c', skyM: '#14532d', skyB: '#4ade80', fog: '#166534', sun: '#dcfce7', mtn1: '#052e16', mtn2: '#14532d', road: '#3f6212', road2: '#365314', turf: '#064e3b', prop: 'pine',   weather: 'stars', light: [0.4, 0.8, 0.5], amb: 0.38 },
-      { name: '10. Алтын сарай',  skyT: '#451a03', skyM: '#b45309', skyB: '#fde047', fog: '#eab308', sun: '#ffffff', mtn1: '#92400e', mtn2: '#b45309', road: '#ca8a04', road2: '#a16207', turf: '#713f12', prop: 'palace', weather: 'dust',  light: [0.6, 0.8, 0.4], amb: 0.48 },
-      { name: '11. Жел дала',     skyT: '#2e1065', skyM: '#7e22ce', skyB: '#f0abfc', fog: '#a855f7', sun: '#fdf4ff', mtn1: '#4c1d95', mtn2: '#581c87', road: '#581c87', road2: '#3b0764', turf: '#312e81', prop: 'balbal', weather: 'sand',  light: [0.5, 0.75, 0.5], amb: 0.40 },
-      { name: '12. Айдаһар үңгірі',skyT: '#0a0101', skyM: '#7f1d1d', skyB: '#ef4444', fog: '#991b1b', sun: '#fca5a5', mtn1: '#450a0a', mtn2: '#290707', road: '#450a0a', road2: '#2a0505', turf: '#1c0505', prop: 'lava',   weather: 'ember', light: [0.5, 0.7, 0.6], amb: 0.34 }
+      { name: '1. Ұлы Дала',      skyT: '#1e3a8a', skyM: '#c2410c', skyB: '#fbbf24', fog: '#e0913d', sun: '#fff3c4', fill: '#60a5fa', mtn1: '#3730a3', mtn2: '#7c2d12', road: '#9a6b32', road2: '#855a27', rut: '#6e481e', turf: '#4d6f1a', prop: 'yurt',   weather: 'dust',  light: [0.55, 0.72, 0.42], amb: 0.44 },
+      { name: '2. Тау етегі',     skyT: '#0f172a', skyM: '#0369a1', skyB: '#bae6fd', fog: '#93c5fd', sun: '#ffffff', fill: '#7dd3fc', mtn1: '#475569', mtn2: '#334155', road: '#78716c', road2: '#635d58', rut: '#4d4844', turf: '#205936', prop: 'pine',   weather: 'dust',  light: [0.48, 0.85, 0.35], amb: 0.47 },
+      { name: '3. Көне мазар',    skyT: '#060714', skyM: '#1e1b4b', skyB: '#581c87', fog: '#3b1d6d', sun: '#eef2ff', fill: '#818cf8', mtn1: '#1e1b4b', mtn2: '#2e1065', road: '#475569', road2: '#3b4657', rut: '#283242', turf: '#1b1a3f', prop: 'mazar',  weather: 'stars', light: [0.35, 0.82, 0.48], amb: 0.38 },
+      { name: '4. Қызыл құм',     skyT: '#7c2d12', skyM: '#b45309', skyB: '#fed7aa', fog: '#ea8c55', sun: '#fef9c3', fill: '#fdba74', mtn1: '#9a3412', mtn2: '#7c2d12', road: '#c87d32', road2: '#b36b25', rut: '#8f521a', turf: '#92400e', prop: 'dune',   weather: 'sand',  light: [0.68, 0.68, 0.28], amb: 0.46 },
+      { name: '5. Балбал тас',    skyT: '#042f2e', skyM: '#0f766e', skyB: '#99f6e4', fog: '#5eead4', sun: '#ecfeff', fill: '#5eead4', mtn1: '#115e59', mtn2: '#0f766e', road: '#64605b', road2: '#524e4a', rut: '#3e3b38', turf: '#0b5d47', prop: 'balbal', weather: 'dust',  light: [0.42, 0.82, 0.46], amb: 0.44 },
+      { name: '6. Отты шатқал',   skyT: '#2b0505', skyM: '#7f1d1d', skyB: '#ea580c', fog: '#a83318', sun: '#fde047', fill: '#fb923c', mtn1: '#450a0a', mtn2: '#6b1414', road: '#5c2d16', road2: '#472211', rut: '#2f160b', turf: '#2a1212', prop: 'torch',  weather: 'ember', light: [0.52, 0.65, 0.52], amb: 0.36 },
+      { name: '7. Қарлы асу',     skyT: '#334155', skyM: '#64748b', skyB: '#f1f5f9', fog: '#cbd5e1', sun: '#ffffff', fill: '#bae6fd', mtn1: '#64748b', mtn2: '#475569', road: '#cbd5e1', road2: '#b6c2d1', rut: '#94a3b8', turf: '#e2e8f0', prop: 'snow',   weather: 'snow',  light: [0.42, 0.88, 0.42], amb: 0.56 },
+      { name: '8. Түнгі көл',     skyT: '#020617', skyM: '#0c4a6e', skyB: '#0284c7', fog: '#0b4d78', sun: '#e0f2fe', fill: '#38bdf8', mtn1: '#0f172a', mtn2: '#1e3a8a', road: '#334155', road2: '#293548', rut: '#1b2433', turf: '#07426b', prop: 'reed',   weather: 'stars', light: [0.32, 0.86, 0.42], amb: 0.40 },
+      { name: '9. Қара орман',    skyT: '#021a0c', skyM: '#14532d', skyB: '#4ade80', fog: '#1b5f35', sun: '#dcfce7', fill: '#86efac', mtn1: '#052e16', mtn2: '#14532d', road: '#465e20', road2: '#394d1a', rut: '#283611', turf: '#0a4a2b', prop: 'pine',   weather: 'stars', light: [0.4, 0.8, 0.5], amb: 0.40 },
+      { name: '10. Алтын сарай',  skyT: '#451a03', skyM: '#b45309', skyB: '#fde047', fog: '#d4a028', sun: '#ffffff', fill: '#fde68a', mtn1: '#92400e', mtn2: '#b45309', road: '#b8861e', road2: '#a17315', rut: '#7a540d', turf: '#713f12', prop: 'palace', weather: 'dust',  light: [0.6, 0.8, 0.4], amb: 0.50 },
+      { name: '11. Жел дала',     skyT: '#2e1065', skyM: '#6b21a8', skyB: '#e879f9', fog: '#8b3fb0', sun: '#fdf4ff', fill: '#f0abfc', mtn1: '#4c1d95', mtn2: '#581c87', road: '#582173', road2: '#46195c', rut: '#331144', turf: '#2c1d63', prop: 'balbal', weather: 'sand',  light: [0.5, 0.75, 0.5], amb: 0.42 },
+      { name: '12. Айдаһар үңгірі',skyT: '#0a0101', skyM: '#7f1d1d', skyB: '#ef4444', fog: '#8a1c1c', sun: '#fca5a5', fill: '#fb923c', mtn1: '#450a0a', mtn2: '#290707', road: '#4a1414', road2: '#390e0e', rut: '#240707', turf: '#1c0505', prop: 'lava',   weather: 'ember', light: [0.52, 0.68, 0.58], amb: 0.36 }
     ];
 
     // =========================================================================
     //  PERSISTENCE (sandbox-safe)
     // =========================================================================
     let save = {};
-    try { save = JSON.parse(localStorage.getItem('dala_full3d_v1') || '{}'); } catch (_) {}
+    try { save = JSON.parse(localStorage.getItem('dala_full3d_v2') || '{}'); } catch (_) {}
     let heroIdx = Math.max(0, HEROES.findIndex(h => h.id === save.heroId));
     let state = {
       unlockedLvl: save.unlockedLvl || 1,
       selectedLvl: 1,
       coins: save.coins || 120,
-      heroUp: save.heroUp || {}, // { id: level }
+      heroUp: save.heroUp || {},
+      eco: save.eco || false,
       screen: 'menu',
       lastReward: 0
     };
     const heroLv = (id = HEROES[heroIdx].id) => state.heroUp[id] || 1;
     const persist = () => {
       try {
-        localStorage.setItem('dala_full3d_v1', JSON.stringify({
-          heroId: HEROES[heroIdx].id, unlockedLvl: state.unlockedLvl, coins: state.coins, heroUp: state.heroUp
+        localStorage.setItem('dala_full3d_v2', JSON.stringify({
+          heroId: HEROES[heroIdx].id, unlockedLvl: state.unlockedLvl, coins: state.coins, heroUp: state.heroUp, eco: state.eco
         }));
       } catch (_) {}
     };
@@ -391,10 +470,9 @@
     };
 
     // =========================================================================
-    //  TRUE 3D SOFTWARE ENGINE (4x4 Matrix Hierarchy + Lighting + Z-Sort)
+    //  UPGRADED 3D ENGINE (M4 Hierarchy + Blinn-Phong + Dual-Source Bounce)
     // =========================================================================
     const M4 = {
-      id: () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],
       mul(a, b) {
         const o = new Array(16);
         for (let r = 0; r < 4; r++) {
@@ -411,7 +489,6 @@
       rx(a) { const c = Math.cos(a), s = Math.sin(a); return [1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1]; },
       ry(a) { const c = Math.cos(a), s = Math.sin(a); return [c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1]; },
       rz(a) { const c = Math.cos(a), s = Math.sin(a); return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1]; },
-      pt: (m, x, y, z) => [m[0]*x+m[1]*y+m[2]*z+m[3], m[4]*x+m[5]*y+m[6]*z+m[7], m[8]*x+m[9]*y+m[10]*z+m[11]],
       dir: (m, x, y, z) => [m[0]*x+m[1]*y+m[2]*z, m[4]*x+m[5]*y+m[6]*z, m[8]*x+m[9]*y+m[10]*z]
     };
 
@@ -421,22 +498,38 @@
       const n = parseInt(h.slice(1), 16);
       return (hexCache[h] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
     }
-    function mixColor(baseHex, lit, fogAmt, fogRgb, spec = 0, flash = 0) {
-      if (flash > 0) return 'rgb(255,250,235)';
-      const [r, g, b] = hexToRgb(baseHex);
-      let rr = r * lit + 255 * spec, gg = g * lit + 250 * spec, bb = b * lit + 225 * spec;
-      if (fogAmt > 0) {
-        rr = rr + (fogRgb[0] - rr) * fogAmt;
-        gg = gg + (fogRgb[1] - gg) * fogAmt;
-        bb = bb + (fogRgb[2] - bb) * fogAmt;
-      }
-      return `rgb(${Math.min(255, Math.max(0, rr | 0))},${Math.min(255, Math.max(0, gg | 0))},${Math.min(255, Math.max(0, bb | 0))})`;
-    }
 
-    // 3D Geometry Builders (each returns array of { v: [[x,y,z],...], n: [nx,ny,nz], c?:color, ds?:doubleSided })
+    // Lathe builder: spins a 2D [r, y] profile around Y axis for organic rounded 3D meshes!
+    function makeLathe(profile, seg = 10, capTop = true, capBot = true) {
+      const faces = [];
+      for (let i = 0; i < profile.length - 1; i++) {
+        const [r0, y0] = profile[i], [r1, y1] = profile[i + 1];
+        const dr = r0 - r1, dy = y1 - y0;
+        const nlen = Math.hypot(dy, dr) || 1;
+        const nr = dy / nlen, ny = dr / nlen;
+        for (let j = 0; j < seg; j++) {
+          const a0 = (j / seg) * Math.PI * 2, a1 = ((j + 1) / seg) * Math.PI * 2, am = (a0 + a1) * 0.5;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+          faces.push({
+            v: [[c0*r0, y0, s0*r0], [c1*r0, y0, s1*r0], [c1*r1, y1, s1*r1], [c0*r1, y1, s0*r1]],
+            n: [Math.cos(am)*nr, ny, Math.sin(am)*nr]
+          });
+        }
+      }
+      if (capTop && profile[profile.length - 1][0] > 0.005) {
+        const [rt, yt] = profile[profile.length - 1], tv = [];
+        for (let j = seg - 1; j >= 0; j--) { const a = (j/seg)*Math.PI*2; tv.push([Math.cos(a)*rt, yt, Math.sin(a)*rt]); }
+        faces.push({ v: tv, n: [0, 1, 0] });
+      }
+      if (capBot && profile[0][0] > 0.005) {
+        const [rb, yb] = profile[0], bv = [];
+        for (let j = 0; j < seg; j++) { const a = (j/seg)*Math.PI*2; bv.push([Math.cos(a)*rb, yb, Math.sin(a)*rb]); }
+        faces.push({ v: bv, n: [0, -1, 0] });
+      }
+      return faces;
+    }
     function makeBox(w, h, d) {
-      const x = w/2, y = h/2, z = d/2;
-      const q = (a,b,c,e, n) => ({ v: [a,b,c,e], n });
+      const x = w/2, y = h/2, z = d/2, q = (a,b,c,e,n) => ({ v:[a,b,c,e], n });
       return [
         q([-x,-y, z],[ x,-y, z],[ x, y, z],[-x, y, z],[ 0, 0, 1]),
         q([ x,-y,-z],[-x,-y,-z],[-x, y,-z],[ x, y,-z],[ 0, 0,-1]),
@@ -446,148 +539,106 @@
         q([-x,-y,-z],[ x,-y,-z],[ x,-y, z],[-x,-y, z],[ 0,-1, 0])
       ];
     }
-    function makePrism(rTop, rBot, h, seg = 8, capTop = true, capBot = true) {
-      const faces = [], y1 = h/2, y0 = -h/2;
-      for (let i = 0; i < seg; i++) {
-        const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
-        const am = (a0 + a1) * 0.5;
-        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-        const slope = (rBot - rTop) / (h || 1);
-        const nx = Math.cos(am), nz = Math.sin(am), ny = slope;
-        const nl = Math.hypot(nx, ny, nz) || 1;
-        faces.push({
-          v: [[c0*rBot, y0, s0*rBot], [c1*rBot, y0, s1*rBot], [c1*rTop, y1, s1*rTop], [c0*rTop, y1, s0*rTop]],
-          n: [nx/nl, ny/nl, nz/nl]
-        });
+    function makeSphere(r, lat = 6, lon = 10) {
+      const prof = [];
+      for (let i = 0; i <= lat; i++) {
+        const a = -Math.PI/2 + (i/lat)*Math.PI;
+        prof.push([Math.max(0.002, Math.cos(a)*r), Math.sin(a)*r]);
       }
-      if (capTop && rTop > 0.001) {
-        const tv = []; for (let i = seg - 1; i >= 0; i--) { const a = (i/seg)*Math.PI*2; tv.push([Math.cos(a)*rTop, y1, Math.sin(a)*rTop]); }
-        faces.push({ v: tv, n: [0, 1, 0] });
-      }
-      if (capBot && rBot > 0.001) {
-        const bv = []; for (let i = 0; i < seg; i++) { const a = (i/seg)*Math.PI*2; bv.push([Math.cos(a)*rBot, y0, Math.sin(a)*rBot]); }
-        faces.push({ v: bv, n: [0, -1, 0] });
-      }
-      return faces;
+      return makeLathe(prof, lon, false, false);
     }
-    function makeSphere(r, lat = 5, lon = 8) {
-      const faces = [];
-      for (let i = 0; i < lat; i++) {
-        const t0 = -Math.PI/2 + (i / lat) * Math.PI, t1 = -Math.PI/2 + ((i + 1) / lat) * Math.PI;
-        const tm = (t0 + t1) * 0.5;
-        for (let j = 0; j < lon; j++) {
-          const p0 = (j / lon) * Math.PI * 2, p1 = ((j + 1) / lon) * Math.PI * 2;
-          const pm = (p0 + p1) * 0.5;
-          const pt = (t, p) => [Math.cos(t)*Math.cos(p)*r, Math.sin(t)*r, Math.cos(t)*Math.sin(p)*r];
-          faces.push({
-            v: [pt(t0,p0), pt(t0,p1), pt(t1,p1), pt(t1,p0)],
-            n: [Math.cos(tm)*Math.cos(pm), Math.sin(tm), Math.cos(tm)*Math.sin(pm)]
-          });
-        }
-      }
-      return faces;
-    }
-    function makeDome(r, h, seg = 10, rings = 3) {
-      const faces = [];
-      for (let i = 0; i < rings; i++) {
-        const a0 = (i/rings)*(Math.PI/2), a1 = ((i+1)/rings)*(Math.PI/2), am = (a0+a1)*0.5;
-        const r0 = Math.cos(a0)*r, y0 = Math.sin(a0)*h;
-        const r1 = Math.cos(a1)*r, y1 = Math.sin(a1)*h;
-        for (let j = 0; j < seg; j++) {
-          const p0 = (j/seg)*Math.PI*2, p1 = ((j+1)/seg)*Math.PI*2, pm = (p0+p1)*0.5;
-          const nx = Math.cos(am)*Math.cos(pm), ny = Math.sin(am), nz = Math.cos(am)*Math.sin(pm);
-          faces.push({
-            v: [[Math.cos(p0)*r0,y0,Math.sin(p0)*r0],[Math.cos(p1)*r0,y0,Math.sin(p1)*r0],[Math.cos(p1)*r1,y1,Math.sin(p1)*r1],[Math.cos(p0)*r1,y1,Math.sin(p0)*r1]],
-            n: [nx, ny, nz]
-          });
-        }
-      }
-      return faces;
-    }
-    function makeSabre(len = 1.45) {
-      const faces = [], segs = 5;
+    function makeSabre(len = 1.52) {
+      const faces = [], segs = 7;
       for (let i = 0; i < segs; i++) {
         const t0 = i/segs, t1 = (i+1)/segs;
         const x0 = t0*len, x1 = t1*len;
-        const y0 = t0*t0*0.26, y1 = t1*t1*0.26;
-        const w0 = (1 - t0*0.65)*0.11, w1 = (1 - t1*0.65)*0.11;
-        faces.push({ v: [[x0,y0-w0,0.03],[x1,y1-w1,0.02],[x1,y1+w1,0],[x0,y0+w0,0]], n: [0,0,1], ds: true });
-        faces.push({ v: [[x0,y0-w0,-0.03],[x0,y0+w0,0],[x1,y1+w1,0],[x1,y1-w1,-0.02]], n: [0,0,-1], ds: true });
+        const y0 = t0*t0*0.32, y1 = t1*t1*0.32;
+        const w0 = (1 - t0*0.7)*0.11, w1 = (1 - t1*0.7)*0.11;
+        faces.push({ v: [[x0,y0-w0,0.025],[x1,y1-w1,0.015],[x1,y1+w1,0],[x0,y0+w0,0]], n: [0,0,1], ds: true });
+        faces.push({ v: [[x0,y0-w0,-0.025],[x0,y0+w0,0],[x1,y1+w1,0],[x1,y1-w1,-0.015]], n: [0,0,-1], ds: true });
       }
       return faces;
     }
-    function makeWing(span = 2.1, side = 1) {
-      const pts = [
-        [0, 0, 0],
-        [0.45*span, 0.72, -0.25*side],
-        [0.95*span, 0.45, -0.45*side],
-        [0.68*span, -0.42, -0.25*side],
-        [0.25*span, -0.32, -0.1*side]
-      ];
+    function makeWing(span = 2.4, side = 1) {
+      const p0=[0,0,0], p1=[0.42*span,0.95,-0.2*side], p2=[0.95*span,0.62,-0.5*side], p3=[0.85*span,-0.35,-0.38*side], p4=[0.52*span,-0.15,-0.22*side], p5=[0.22*span,-0.45,-0.1*side];
       return [
-        { v: [pts[0], pts[1], pts[3], pts[4]], n: [0, 0.4, side], ds: true },
-        { v: [pts[1], pts[2], pts[3]], n: [0, 0.3, side], ds: true }
+        { v:[p0,p1,p4,p5], n:[0,0.4,side], ds:true },
+        { v:[p1,p2,p3,p4], n:[0,0.3,side], ds:true }
       ];
     }
 
-    // Shared cached meshes
+    // High-craft organic 3D meshes!
     const GEO = {
       box: makeBox(1,1,1),
-      torso: makePrism(0.42, 0.34, 0.68, 8),
-      belt: makePrism(0.36, 0.38, 0.14, 8),
-      limb: makePrism(0.12, 0.10, 0.48, 6),
-      boot: makeBox(0.24, 0.16, 0.36),
-      head: makeSphere(0.25, 5, 8),
-      helmet: makeDome(0.27, 0.28, 8, 3),
-      spire: makePrism(0.015, 0.08, 0.26, 6),
-      pauldron: makeDome(0.22, 0.18, 7, 2),
-      shield: makePrism(0.46, 0.46, 0.08, 10),
-      maceHead: makeSphere(0.24, 5, 8),
-      sabre: makeSabre(1.38),
-      spearShaft: makePrism(0.04, 0.04, 2.55, 6),
-      spearTip: makePrism(0.01, 0.11, 0.48, 6),
-      yurtWall: makePrism(1.65, 1.72, 1.2, 10),
-      yurtRoof: makeDome(1.75, 0.95, 10, 3),
-      mazarDome: makeDome(1.15, 1.25, 8, 3),
-      pine: makePrism(0.04, 0.95, 1.8, 7),
-      rock: makeSphere(1.0, 4, 6),
-      orb: makeSphere(0.34, 5, 8),
-      wingL: makeWing(1.9, -1),
-      wingR: makeWing(1.9, 1)
+      // Anatomical sculpted Kazakh cuirass (tapered waist -> broad chest -> flared shoulders)
+      cuirass: makeLathe([[0.30,-0.34],[0.33,-0.12],[0.42,0.12],[0.44,0.28],[0.32,0.36]], 10, true, true),
+      // Layered armored battle-skirt (белдемше)
+      skirt: makeLathe([[0.42,-0.26],[0.36,0.0],[0.32,0.10]], 10, true, false),
+      belt: makeLathe([[0.37,-0.07],[0.37,0.07]], 10, true, true),
+      // Sculpted organic limbs (muscle swell)
+      thigh: makeLathe([[0.11,-0.26],[0.14,-0.06],[0.15,0.14]], 8, true, true),
+      shin: makeLathe([[0.095,-0.28],[0.12,-0.06],[0.11,0.12]], 8, true, true),
+      arm: makeLathe([[0.095,-0.24],[0.125,-0.04],[0.13,0.14]], 8, true, true),
+      boot: makeBox(0.23, 0.16, 0.37),
+      joint: makeSphere(0.125, 4, 7),
+      // Smooth oval human head
+      head: makeLathe([[0.02,-0.26],[0.18,-0.20],[0.24,-0.04],[0.24,0.12],[0.16,0.24],[0.02,0.27]], 10, false, false),
+      // Authentic fluted Kazakh pointed helmet (Дулыға)
+      helmet: makeLathe([[0.27,0.0],[0.28,0.08],[0.24,0.19],[0.14,0.30],[0.05,0.40],[0.015,0.48]], 12, false, false),
+      pauldron: makeLathe([[0.24,-0.08],[0.23,0.05],[0.16,0.14],[0.03,0.18]], 9, false, false),
+      // Convex round Kazakh shield (Қалқан)
+      shield: makeLathe([[0.48,-0.02],[0.45,0.05],[0.26,0.11],[0.04,0.14]], 12, false, true),
+      // Flanged spiked war mace (Шоқпар)
+      maceHead: makeLathe([[0.08,-0.22],[0.24,-0.08],[0.27,0.0],[0.22,0.12],[0.08,0.24]], 8, true, true),
+      sabre: makeSabre(1.52),
+      spearShaft: makeLathe([[0.038,-1.35],[0.042,0.0],[0.038,1.35]], 6, true, true),
+      spearTip: makeLathe([[0.01,-0.05],[0.11,0.04],[0.07,0.22],[0.01,0.52]], 6, false, true),
+      // Smooth Kazakh Yurt with rounded dome & shanyrak
+      yurtWall: makeLathe([[1.76,0.0],[1.72,1.18],[1.66,1.25]], 14, false, false),
+      yurtRoof: makeLathe([[1.78,0.0],[1.56,0.38],[1.10,0.72],[0.42,0.92],[0.28,0.96]], 14, false, false),
+      // Authentic bulbous onion dome for Kazakh Mazar & Golden Palace
+      onionDome: makeLathe([[1.02,0.0],[1.24,0.34],[1.18,0.72],[0.80,1.08],[0.30,1.36],[0.03,1.62]], 12, false, false),
+      // Sculpted evergreen bough
+      pine: makeLathe([[1.05,-0.55],[0.82,-0.12],[0.48,0.36],[0.04,0.95]], 9, false, true),
+      // Muscular ogre torso & smooth spheres
+      ogreTorso: makeLathe([[0.42,-0.45],[0.54,-0.08],[0.68,0.24],[0.64,0.44],[0.38,0.54]], 10, true, true),
+      dragonBody: makeLathe([[0.22,-1.35],[0.68,-0.65],[0.88,0.1],[0.76,0.82],[0.42,1.3]], 10, false, false),
+      dragonHead: makeLathe([[0.32,-0.45],[0.48,-0.1],[0.44,0.22],[0.28,0.62],[0.12,0.92]], 8, false, false),
+      rock: makeSphere(0.95, 5, 7),
+      orb: makeSphere(0.32, 5, 8),
+      wingL: makeWing(2.4, -1),
+      wingR: makeWing(2.4, 1)
     };
 
-    // Renderer state
+    // Renderer state (dynamic DPR cap for budget phones!)
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
     let W = 400, H = 700, dpr = 1;
     function resize() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cap = state.eco ? 1.0 : 1.75;
+      dpr = Math.min(cap, window.devicePixelRatio || 1);
       const r = cv.getBoundingClientRect();
       W = Math.max(300, Math.round(r.width));
-      H = Math.max(400, Math.round(r.height));
+      H = Math.max(320, Math.round(r.height));
       cv.width = Math.round(W * dpr);
       cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', () => setTimeout(resize, 150));
     resize();
 
-    // Camera & Light state
-    let cam = { x: 0, y: 2.9, z: 9.2, tx: 0, ty: 1.1, tz: 0, fov: 460 };
-    let camMat = M4.id();
+    let cam = { x: 0, y: 2.5, z: 8, tx: 0, ty: 1.0, tz: 0, fov: 460 };
+    let camMat = [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
     let tris = [];
-    let curMap = MAPS[0], curFogRgb = hexToRgb(MAPS[0].fog), curLight = [0.6,0.7,0.4];
+    let curMap = MAPS[0], curFogRgb = hexToRgb(MAPS[0].fog), curFillRgb = hexToRgb(MAPS[0].fill), curLight = [0.55,0.72,0.42];
 
     function updateCamMat() {
-      // Look-at matrix (camera space: +x right, +y up, +z away from camera)
       let fx = cam.tx - cam.x, fy = cam.ty - cam.y, fz = cam.tz - cam.z;
       const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
-      // right = cross(fwd, up(0,1,0))
-      let rx = -fz, ry = 0, rz = fx;
-      const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
-      // up = cross(right, fwd)
-      const ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
+      let rx = -fz, rz = fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+      const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
       camMat = [
-        rx, ry, rz, -(rx*cam.x + ry*cam.y + rz*cam.z),
+        rx, 0, rz, -(rx*cam.x + rz*cam.z),
         ux, uy, uz, -(ux*cam.x + uy*cam.y + uz*cam.z),
         fx, fy, fz, -(fx*cam.x + fy*cam.y + fz*cam.z),
         0, 0, 0, 1
@@ -600,11 +651,26 @@
       const cz = camMat[8]*x + camMat[9]*y + camMat[10]*z + camMat[11];
       if (cz < 0.35) return null;
       const s = cam.fov / cz;
-      return [W * 0.5 + cx * s, H * 0.52 - cy * s, cz];
+      return [W * 0.5 + cx * s, H * 0.49 - cy * s, cz];
+    }
+
+    // Realistic dual-source + Blinn-Phong specular + colored sky fill lighting!
+    function shadeFace(baseHex, lit, spec, fogAmt, flash, fillAmt) {
+      if (flash > 0) return 'rgb(255,250,235)';
+      const [r, g, b] = hexToRgb(baseHex);
+      let rr = r * lit + curFillRgb[0] * fillAmt + 255 * spec;
+      let gg = g * lit + curFillRgb[1] * fillAmt + 248 * spec;
+      let bb = b * lit + curFillRgb[2] * fillAmt + 225 * spec;
+      if (fogAmt > 0) {
+        rr += (curFogRgb[0] - rr) * fogAmt;
+        gg += (curFogRgb[1] - gg) * fogAmt;
+        bb += (curFogRgb[2] - bb) * fogAmt;
+      }
+      return `rgb(${Math.min(255, Math.max(0, rr | 0))},${Math.min(255, Math.max(0, gg | 0))},${Math.min(255, Math.max(0, bb | 0))})`;
     }
 
     function emitMesh(geo, modelMat, color, opts = {}) {
-      const { spec = 0, flash = 0, stroke = true, strokeAlpha = 0.22, emissive = 0, fogScale = 1, bias = 0, alpha = 1 } = opts;
+      const { spec = 0, shininess = 14, flash = 0, emissive = 0, fogScale = 1, bias = 0, alpha = 1 } = opts;
       const amb = curMap.amb, lx = curLight[0], ly = curLight[1], lz = curLight[2];
       for (let i = 0; i < geo.length; i++) {
         const f = geo[i];
@@ -612,8 +678,7 @@
         const nl = Math.hypot(wn[0], wn[1], wn[2]) || 1;
         const nx = wn[0]/nl, ny = wn[1]/nl, nz = wn[2]/nl;
 
-        const pts = []; let zSum = 0; let culled = false;
-        let cx = 0, cy = 0, czw = 0;
+        const pts = []; let zSum = 0, cx = 0, cy = 0, czw = 0, culled = false;
         for (let k = 0; k < f.v.length; k++) {
           const vp = f.v[k];
           const wx = modelMat[0]*vp[0] + modelMat[1]*vp[1] + modelMat[2]*vp[2] + modelMat[3];
@@ -625,7 +690,6 @@
           pts.push(p); zSum += p[2];
         }
         if (culled) continue;
-        // True 3D camera-space backface culling (watertight for ALL primitives!)
         const invN = 1 / f.v.length;
         const vx = cx * invN - cam.x, vy = cy * invN - cam.y, vz = czw * invN - cam.z;
         let fnx = nx, fny = ny, fnz = nz;
@@ -633,276 +697,292 @@
         if (!f.ds && vdot >= 0) continue;
         if (f.ds && vdot > 0) { fnx = -nx; fny = -ny; fnz = -nz; }
 
-        const ndl = Math.max(0, fnx*lx + fny*ly + fnz*lz);
-        const hemi = 0.5 + 0.5 * fny;
-        // Subtle rim glow on silhouettes
         const vl = Math.hypot(vx, vy, vz) || 1;
-        const rim = Math.pow(1 - Math.min(1, Math.abs((vx*fnx + vy*fny + vz*fnz) / vl)), 2.5) * 0.22;
-        const lit = Math.min(1.42, amb * (0.68 + 0.44 * hemi) + ndl * 0.82 + emissive + rim);
-        const specAmt = spec > 0 ? Math.pow(Math.max(0, fnx*0.35 + fny*0.75 + fnz*0.55), 10) * spec : 0;
+        const vdx = -vx / vl, vdy = -vy / vl, vdz = -vz / vl;
+
+        // Key sunlight diffuse
+        const ndl = Math.max(0, fnx*lx + fny*ly + fnz*lz);
+        // Cool sky hemisphere fill + opposite bounce rim
+        const hemi = 0.5 + 0.5 * fny;
+        const fillAmt = (1 - ndl) * 0.14 * (0.4 + 0.6 * hemi);
+        const rim = Math.pow(1 - Math.min(1, Math.abs(vdx*fnx + vdy*fny + vdz*fnz)), 2.8) * 0.24;
+        const lit = Math.min(1.4, amb * (0.62 + 0.48 * hemi) + ndl * 0.88 + emissive + rim);
+
+        // True Blinn-Phong specular highlight using view half-vector!
+        let specAmt = 0;
+        if (spec > 0) {
+          let hx = lx + vdx, hy = ly + vdy, hz = lz + vdz;
+          const hl = Math.hypot(hx, hy, hz) || 1;
+          specAmt = Math.pow(Math.max(0, (hx*fnx + hy*fny + hz*fnz) / hl), shininess) * spec;
+        }
         const zAvg = zSum * invN;
-        const fogAmt = fogScale > 0 ? Math.max(0, Math.min(0.84, ((zAvg - 13) / 30) * fogScale)) : 0;
+        const fogAmt = fogScale > 0 ? Math.max(0, Math.min(0.86, ((zAvg - 13) / 28) * fogScale)) : 0;
         tris.push({
           pts, z: zAvg + bias,
-          fill: mixColor(f.c || color, lit, fogAmt, curFogRgb, specAmt, flash),
-          stroke: stroke ? `rgba(12,15,24,${strokeAlpha})` : null,
+          fill: shadeFace(color, lit, specAmt, fogAmt, flash, fillAmt),
           alpha
         });
       }
     }
 
-    function drawShadow(x, z, r = 0.65, y = 0.02) {
+    function drawShadow(x, z, r = 0.72, y = 0.02) {
       const p = project(x, y, z);
       if (!p) return;
       const sx = (r * cam.fov) / p[2];
-      tris.push({ shadow: true, x: p[0], y: p[1], rx: sx, ry: sx * 0.34, z: p[2] + 0.5 });
+      tris.push({ shadow: true, x: p[0], y: p[1], rx: sx, ry: sx * 0.34, z: p[2] + 0.8 });
     }
 
     // =========================================================================
-    //  ARTICULATED 3D KAZAKH BATYR MODEL
+    //  REALISTIC ARTICULATED 3D KAZAKH BATYRS
     // =========================================================================
     function buildBatyr3D(hero, x, y, z, yaw, anim) {
       const { walk = 0, moving = false, swing = 0, combo = 1, flash = 0, time = 0, scale = 1, menu = false } = anim;
       const bulk = hero.bulk || 1;
-      const bob = moving ? Math.abs(Math.sin(walk)) * 0.09 : Math.sin(time * 2.5) * 0.03;
-      const swingAng = swing > 0 ? Math.sin(swing * Math.PI) * (combo === 3 ? 2.4 : 1.75) : 0;
+      const bob = moving ? Math.abs(Math.sin(walk)) * 0.08 : Math.sin(time * 2.4) * 0.025;
+      const swingAng = swing > 0 ? Math.sin(swing * Math.PI) * (combo === 3 ? 2.5 : 1.85) : 0;
 
       const root = M4.mul(M4.tr(x, y, z), M4.mul(M4.ry(yaw), M4.sc(scale, scale, scale)));
-      if (!menu) drawShadow(x, z, 0.62 * scale * bulk, 0.02);
+      if (!menu) drawShadow(x, z, 0.72 * scale * bulk, 0.02);
 
-      // Legs (hip -> leg -> boot)
-      const stride = moving ? Math.sin(walk) * 0.58 : 0.06;
-      [-0.2, 0.2].forEach((lx, idx) => {
+      // Articulated legs (thigh -> knee joint -> greaved shin -> leather boot)
+      const stride = moving ? Math.sin(walk) * 0.60 : 0.05;
+      [-0.19, 0.19].forEach((lx, idx) => {
         const s = idx === 0 ? stride : -stride;
-        const hip = M4.mul(root, M4.mul(M4.tr(lx * bulk, 0.72, 0), M4.rx(s)));
-        emitMesh(GEO.limb, M4.mul(hip, M4.tr(0, -0.22, 0)), hero.cloth, { flash });
-        emitMesh(GEO.limb, M4.mul(hip, M4.tr(0, -0.52, 0.02)), hero.metal, { flash, spec: 0.35 });
-        emitMesh(GEO.boot, M4.mul(hip, M4.tr(0, -0.68, 0.08)), '#27170d', { flash });
+        const kneeBend = moving ? Math.max(0, -s * 0.65) : 0.08;
+        const hip = M4.mul(root, M4.mul(M4.tr(lx * bulk, 0.78, 0), M4.rx(s)));
+        emitMesh(GEO.thigh, M4.mul(hip, M4.tr(0, -0.18, 0)), hero.cloth, { flash });
+        const knee = M4.mul(hip, M4.mul(M4.tr(0, -0.40, 0), M4.rx(kneeBend)));
+        emitMesh(GEO.joint, knee, hero.trim, { flash, spec: 0.7, shininess: 22 });
+        emitMesh(GEO.shin, M4.mul(knee, M4.tr(0, -0.18, 0)), hero.metal, { flash, spec: 0.65, shininess: 20 });
+        emitMesh(GEO.boot, M4.mul(knee, M4.tr(0, -0.35, 0.07)), '#2c180c', { flash, spec: 0.18 });
       });
 
-      // Pelvis / Torso
-      const body = M4.mul(root, M4.mul(M4.tr(0, 1.06 + bob, 0), M4.ry(swing > 0 ? -swingAng * 0.28 : 0)));
-      emitMesh(GEO.belt, M4.mul(body, M4.tr(0, -0.28, 0)), '#78350f', { flash });
-      emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, -0.28, 0.36), M4.sc(0.24, 0.16, 0.08))), '#fde047', { flash, spec: 0.7 });
-      emitMesh(GEO.torso, M4.mul(body, M4.sc(bulk, 1, 0.88 * bulk)), hero.armor, { flash, spec: 0.45 });
-      // Chest Kazakh gold emblem plate
-      emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, 0.06, 0.36 * bulk), M4.sc(0.32, 0.34, 0.08))), hero.trim, { flash, spec: 0.75 });
+      // Torso, layered battle-skirt (белдемше), ornate belt & Kazakh emblem
+      const body = M4.mul(root, M4.mul(M4.tr(0, 1.12 + bob, 0), M4.ry(swing > 0 ? -swingAng * 0.3 : 0)));
+      emitMesh(GEO.skirt, M4.mul(body, M4.tr(0, -0.26, 0)), hero.armor2, { flash, spec: 0.25 });
+      emitMesh(GEO.belt, M4.mul(body, M4.tr(0, -0.24, 0)), '#5c2d16', { flash });
+      emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, -0.24, 0.36), M4.sc(0.24, 0.15, 0.08))), hero.trim, { flash, spec: 0.9, shininess: 24 });
+      emitMesh(GEO.cuirass, M4.mul(body, M4.sc(bulk, 1.02, 0.90 * bulk)), hero.armor, { flash, spec: 0.55, shininess: 18 });
+      // Ornate chest plate cross & collar
+      emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, 0.06, 0.39 * bulk), M4.sc(0.30, 0.32, 0.06))), hero.trim, { flash, spec: 0.85, shininess: 24 });
+      emitMesh(GEO.belt, M4.mul(body, M4.mul(M4.tr(0, 0.34, 0), M4.sc(0.72 * bulk, 0.85, 0.72 * bulk))), hero.trim, { flash, spec: 0.7 });
 
-      // Flowing multi-segment 3D Cape
-      const capeWave = moving ? 0.55 + Math.sin(walk * 1.4) * 0.16 : 0.22 + Math.sin(time * 3.1) * 0.08;
-      let cp = M4.mul(body, M4.mul(M4.tr(0, 0.28, -0.31 * bulk), M4.rx(capeWave)));
-      for (let i = 0; i < 3; i++) {
-        emitMesh(GEO.box, M4.mul(cp, M4.mul(M4.tr(0, -0.18, 0), M4.sc(0.68 + i * 0.08, 0.38, 0.05))), hero.cape, { flash, stroke: false });
-        cp = M4.mul(cp, M4.mul(M4.tr(0, -0.34, 0), M4.rx(0.14 + Math.sin(time * 5 + i) * 0.09)));
+      // Billowing 4-segment 3D Cape (шапан)
+      const capeWave = moving ? 0.58 + Math.sin(walk * 1.4) * 0.16 : 0.24 + Math.sin(time * 2.9) * 0.08;
+      let cp = M4.mul(body, M4.mul(M4.tr(0, 0.31, -0.32 * bulk), M4.rx(capeWave)));
+      for (let i = 0; i < 4; i++) {
+        emitMesh(GEO.box, M4.mul(cp, M4.mul(M4.tr(0, -0.14, 0), M4.sc(0.68 + i * 0.08, 0.31, 0.045))), i === 3 ? hero.armor2 : hero.cape, { flash });
+        cp = M4.mul(cp, M4.mul(M4.tr(0, -0.27, 0), M4.rx(0.11 + Math.sin(time * 4.8 + i) * 0.08)));
       }
 
-      // Sculpted Pauldrons (shoulders)
+      // Layered curved Pauldrons
       [-0.46, 0.46].forEach(sx => {
-        emitMesh(GEO.pauldron, M4.mul(body, M4.mul(M4.tr(sx * bulk, 0.24, 0), M4.rz(sx > 0 ? -0.3 : 0.3))), hero.trim, { flash, spec: 0.65 });
+        emitMesh(GEO.pauldron, M4.mul(body, M4.mul(M4.tr(sx * bulk, 0.24, 0), M4.rz(sx > 0 ? -0.35 : 0.35))), hero.trim, { flash, spec: 0.8, shininess: 24 });
       });
 
-      // Head + Kazakh pointed helmet (Дулыға) + plume
-      const head = M4.mul(body, M4.tr(0, 0.56, 0.02));
-      emitMesh(GEO.head, head, hero.skin, { flash, stroke: false });
-      // Expressive eyes & nose
-      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(-0.08, 0.02, 0.23), M4.sc(0.055, 0.036, 0.03))), '#0f172a', { stroke: false });
-      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr( 0.08, 0.02, 0.23), M4.sc(0.055, 0.036, 0.03))), '#0f172a', { stroke: false });
-      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.02, 0.25), M4.sc(0.04, 0.06, 0.05))), hero.skin, { flash, stroke: false });
+      // Head + Chainmail aventail + Kazakh pointed helmet (Дулыға) + horsehair plume
+      const head = M4.mul(body, M4.tr(0, 0.57, 0.02));
+      emitMesh(GEO.head, head, hero.skin, { flash, spec: 0.15 });
+      // Chainmail neck drape
+      emitMesh(GEO.belt, M4.mul(head, M4.mul(M4.tr(0, -0.12, -0.06), M4.sc(0.66, 1.5, 0.62))), hero.metal, { flash, spec: 0.5 });
+      // Brow, eyes, nose, realistic shaped beard/mustache
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(-0.075, 0.02, 0.23), M4.sc(0.055, 0.032, 0.03))), '#0f172a');
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr( 0.075, 0.02, 0.23), M4.sc(0.055, 0.032, 0.03))), '#0f172a');
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.02, 0.25), M4.sc(0.042, 0.065, 0.05))), hero.skin, { flash });
       if (hero.beard) {
-        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.17, 0.16), M4.sc(0.24, 0.12, 0.13))), '#292018', { flash, stroke: false });
-        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.09, 0.21), M4.sc(0.20, 0.045, 0.06))), '#292018', { flash, stroke: false });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.16, 0.17), M4.sc(0.22, 0.12, 0.13))), '#231912', { flash });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.085, 0.215), M4.sc(0.19, 0.042, 0.05))), '#231912', { flash });
       }
-      // Helmet dome + golden rim + spire + nose-guard + fluttering plume
-      emitMesh(GEO.helmet, M4.mul(head, M4.tr(0, 0.07, 0)), hero.metal, { flash, spec: 0.9, stroke: false });
-      emitMesh(GEO.belt, M4.mul(head, M4.mul(M4.tr(0, 0.08, 0), M4.sc(0.75, 0.42, 0.75))), hero.trim, { flash, spec: 0.85, stroke: false });
-      emitMesh(GEO.spire, M4.mul(head, M4.tr(0, 0.43, 0)), '#fde047', { flash, spec: 0.95, stroke: false });
-      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, 0.03, 0.26), M4.sc(0.045, 0.16, 0.04))), hero.trim, { flash, spec: 0.85, stroke: false });
-      const plumeTilt = 0.25 + Math.sin(time * 7) * 0.14;
-      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, 0.54, -0.14), M4.mul(M4.rx(-plumeTilt), M4.sc(0.085, 0.22, 0.28)))), hero.plume, { flash, stroke: false });
+      // Fluted metallic helmet dome + gold band + nose-guard + tall spire + waving plume
+      emitMesh(GEO.helmet, M4.mul(head, M4.tr(0, 0.06, 0)), hero.metal, { flash, spec: 0.95, shininess: 26 });
+      emitMesh(GEO.belt, M4.mul(head, M4.mul(M4.tr(0, 0.075, 0), M4.sc(0.75, 0.38, 0.75))), hero.trim, { flash, spec: 0.9, shininess: 24 });
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, 0.02, 0.26), M4.sc(0.042, 0.16, 0.038))), hero.trim, { flash, spec: 0.85 });
+      const pWave = 0.25 + Math.sin(time * 6.5) * 0.16;
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, 0.57, -0.13), M4.mul(M4.rx(-pWave), M4.sc(0.08, 0.20, 0.30)))), hero.plume, { flash });
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, 0.49, -0.25), M4.mul(M4.rx(-pWave - 0.35), M4.sc(0.06, 0.18, 0.20)))), hero.plume, { flash });
 
-      // Left Arm (Shield or Bow grip)
-      const armL = M4.mul(body, M4.mul(M4.tr(-0.5 * bulk, 0.18, 0), M4.rx(hero.type === 'bow' ? -1.3 : -0.35 + stride * 0.4)));
-      emitMesh(GEO.limb, M4.mul(armL, M4.tr(0, -0.22, 0)), hero.armor, { flash });
+      // Left Arm + Shield / Bow
+      const armL = M4.mul(body, M4.mul(M4.tr(-0.48 * bulk, 0.18, 0), M4.rx(hero.type === 'bow' ? -1.3 : -0.35 + stride * 0.4)));
+      emitMesh(GEO.arm, M4.mul(armL, M4.tr(0, -0.18, 0)), hero.armor, { flash, spec: 0.45 });
+      emitMesh(GEO.joint, M4.mul(armL, M4.tr(0, -0.40, 0)), hero.metal, { flash, spec: 0.7 });
       if (hero.type === 'shield') {
-        const sh = M4.mul(armL, M4.mul(M4.tr(-0.14, -0.36, 0.24), M4.rx(Math.PI / 2)));
-        emitMesh(GEO.shield, sh, hero.armor, { flash, spec: 0.45 });
-        emitMesh(GEO.box, M4.mul(sh, M4.mul(M4.tr(0, 0.06, 0), M4.sc(0.32, 0.06, 0.32))), '#fde047', { flash, spec: 0.85 });
+        const sh = M4.mul(armL, M4.mul(M4.tr(-0.14, -0.34, 0.24), M4.rx(Math.PI / 2)));
+        emitMesh(GEO.shield, sh, hero.armor, { flash, spec: 0.5 });
+        emitMesh(GEO.orb, M4.mul(sh, M4.mul(M4.tr(0, 0.14, 0), M4.sc(0.45, 0.25, 0.45))), hero.trim, { flash, spec: 0.95, shininess: 28 });
       }
       if (hero.type === 'bow') {
-        const bow = M4.mul(armL, M4.mul(M4.tr(0, -0.45, 0.12), M4.rz(0)));
-        emitMesh(GEO.box, M4.mul(bow, M4.sc(0.07, 1.35, 0.09)), '#78350f', { flash });
-        emitMesh(GEO.box, M4.mul(bow, M4.mul(M4.tr(0, 0.65, -0.18), M4.mul(M4.rx(0.6), M4.sc(0.06, 0.32, 0.07)))), '#fde047', { flash });
-        emitMesh(GEO.box, M4.mul(bow, M4.mul(M4.tr(0, -0.65, -0.18), M4.mul(M4.rx(-0.6), M4.sc(0.06, 0.32, 0.07)))), '#fde047', { flash });
-        // Quiver on back
-        emitMesh(GEO.limb, M4.mul(body, M4.mul(M4.tr(0.22, 0.18, -0.34), M4.rz(0.4))), '#78350f', { flash });
+        const bow = M4.mul(armL, M4.tr(0, -0.44, 0.14));
+        emitMesh(GEO.box, M4.mul(bow, M4.sc(0.065, 1.38, 0.08)), '#6b3a19', { flash });
+        emitMesh(GEO.box, M4.mul(bow, M4.mul(M4.tr(0, 0.68, -0.18), M4.mul(M4.rx(0.65), M4.sc(0.055, 0.36, 0.065)))), hero.trim, { flash, spec: 0.7 });
+        emitMesh(GEO.box, M4.mul(bow, M4.mul(M4.tr(0, -0.68, -0.18), M4.mul(M4.rx(-0.65), M4.sc(0.055, 0.36, 0.065)))), hero.trim, { flash, spec: 0.7 });
+        emitMesh(GEO.box, M4.mul(bow, M4.mul(M4.tr(0, 0, -0.30), M4.sc(0.018, 1.55, 0.018))), '#f8fafc');
+        emitMesh(GEO.thigh, M4.mul(body, M4.mul(M4.tr(0.22, 0.2, -0.35), M4.rz(0.42))), '#6b3a19', { flash });
       }
 
-      // Right Arm + Hero Weapon!
-      const atkRotX = swing > 0 ? (-1.65 + swingAng * 0.95) : (moving ? -0.3 - stride * 0.5 : -0.45);
-      const atkRotY = swing > 0 ? (0.8 - swingAng * 1.1) : 0;
-      const armR = M4.mul(body, M4.mul(M4.tr(0.5 * bulk, 0.18, 0), M4.mul(M4.ry(atkRotY), M4.rx(atkRotX))));
-      emitMesh(GEO.limb, M4.mul(armR, M4.tr(0, -0.22, 0)), hero.armor, { flash });
-
-      const hand = M4.mul(armR, M4.tr(0, -0.48, 0.08));
+      // Right Arm + Realistic 3D Weapon
+      const atkRotX = swing > 0 ? (-1.7 + swingAng * 0.98) : (moving ? -0.3 - stride * 0.45 : -0.45);
+      const atkRotY = swing > 0 ? (0.85 - swingAng * 1.15) : 0;
+      const armR = M4.mul(body, M4.mul(M4.tr(0.48 * bulk, 0.18, 0), M4.mul(M4.ry(atkRotY), M4.rx(atkRotX))));
+      emitMesh(GEO.arm, M4.mul(armR, M4.tr(0, -0.18, 0)), hero.armor, { flash, spec: 0.45 });
+      const hand = M4.mul(armR, M4.tr(0, -0.44, 0.06));
+      emitMesh(GEO.joint, hand, hero.metal, { flash, spec: 0.7 });
       if (hero.type === 'sword' || hero.type === 'shield') {
-        const sw = M4.mul(hand, M4.mul(M4.ry(-Math.PI / 2), M4.rz(0.2)));
-        emitMesh(GEO.box, M4.mul(sw, M4.mul(M4.tr(0.06, 0, 0), M4.sc(0.08, 0.34, 0.09))), '#fde047', { flash, spec: 0.9 });
-        emitMesh(GEO.sabre, M4.mul(sw, M4.tr(0.1, 0, 0)), '#e2e8f0', { flash, spec: 1.0 });
+        const sw = M4.mul(hand, M4.mul(M4.ry(-Math.PI / 2), M4.rz(0.22)));
+        emitMesh(GEO.box, M4.mul(sw, M4.mul(M4.tr(0.06, 0, 0), M4.sc(0.08, 0.36, 0.09))), hero.trim, { flash, spec: 0.95 });
+        emitMesh(GEO.sabre, M4.mul(sw, M4.tr(0.1, 0, 0)), '#e2e8f0', { flash, spec: 1.0, shininess: 30 });
       } else if (hero.type === 'spear') {
         const sp = M4.mul(hand, M4.rx(Math.PI / 2));
-        emitMesh(GEO.spearShaft, M4.mul(sp, M4.tr(0, 0.35, 0)), '#78350f', { flash });
-        emitMesh(GEO.spearTip, M4.mul(sp, M4.tr(0, 1.72, 0)), '#f1f5f9', { flash, spec: 1.0 });
-        emitMesh(GEO.box, M4.mul(sp, M4.mul(M4.tr(0, 1.38, 0.14), M4.sc(0.06, 0.36, 0.24))), hero.plume, { flash, stroke: false });
+        emitMesh(GEO.spearShaft, M4.mul(sp, M4.tr(0, 0.38, 0)), '#6b3a19', { flash });
+        emitMesh(GEO.spearTip, M4.mul(sp, M4.tr(0, 1.72, 0)), '#f1f5f9', { flash, spec: 1.0, shininess: 30 });
+        emitMesh(GEO.box, M4.mul(sp, M4.mul(M4.tr(0, 1.48, 0.14), M4.sc(0.055, 0.36, 0.24))), hero.plume, { flash });
       } else if (hero.type === 'mace') {
         const mc = M4.mul(hand, M4.rx(Math.PI / 2));
-        emitMesh(GEO.limb, M4.mul(mc, M4.mul(M4.tr(0, 0.42, 0), M4.sc(0.65, 2.0, 0.65))), '#57534e', { flash });
-        emitMesh(GEO.maceHead, M4.mul(mc, M4.tr(0, 1.02, 0)), '#f59e0b', { flash, spec: 0.85 });
-        emitMesh(GEO.spire, M4.mul(mc, M4.tr(0, 1.32, 0)), '#fef08a', { flash, spec: 0.9 });
+        emitMesh(GEO.arm, M4.mul(mc, M4.mul(M4.tr(0, 0.45, 0), M4.sc(0.55, 2.2, 0.55))), '#52525b', { flash });
+        emitMesh(GEO.maceHead, M4.mul(mc, M4.tr(0, 1.08, 0)), '#fbbf24', { flash, spec: 0.95, shininess: 26 });
+        emitMesh(GEO.spearTip, M4.mul(mc, M4.mul(M4.tr(0, 1.32, 0), M4.sc(0.85, 0.5, 0.85))), '#fef08a', { flash, spec: 0.95 });
       }
     }
 
     // =========================================================================
-    //  ARTICULATED 3D FOLKLORE MONSTERS & AYDAHAR BOSS DRAGON
+    //  REALISTIC 3D FOLKLORE MONSTERS & WINGED AYDAHAR DRAGON
     // =========================================================================
     function buildEnemy3D(e, time) {
       const f = e.hitFlash > 0 ? 1 : 0;
       const yaw = e.face >= 0 ? Math.PI / 2 : -Math.PI / 2;
       const root = M4.mul(M4.tr(e.x, e.y || 0, e.z), M4.ry(yaw));
-      drawShadow(e.x, e.z, e.type === 'dragon' ? 1.65 : e.type === 'dau' ? 0.95 : 0.56, 0.02);
+      drawShadow(e.x, e.z, e.type === 'dragon' ? 1.85 : e.type === 'dau' ? 1.05 : 0.62, 0.02);
 
       if (e.type === 'dragon') {
-        // Majestic winged 3D Aydahar Boss Dragon
-        const hover = Math.sin(time * 4 + e.phase) * 0.24;
-        const body = M4.mul(root, M4.tr(0, 1.9 + hover, 0));
-        emitMesh(GEO.rock, M4.mul(body, M4.sc(0.95, 0.72, 1.5)), '#991b1b', { flash: f, spec: 0.4, stroke: false });
-        emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, -0.34, 0.1), M4.sc(0.85, 0.24, 1.6))), '#f59e0b', { flash: f, stroke: false });
-        // Sweeping flapping wings
-        const flap = Math.sin(time * 7.2) * 0.62;
-        emitMesh(GEO.wingL, M4.mul(body, M4.mul(M4.tr(-0.62, 0.3, 0.1), M4.rz(flap - 0.1))), '#b91c1c', { flash: f, stroke: true, strokeAlpha: 0.28 });
-        emitMesh(GEO.wingR, M4.mul(body, M4.mul(M4.tr( 0.62, 0.3, 0.1), M4.rz(-flap + 0.1))), '#b91c1c', { flash: f, stroke: true, strokeAlpha: 0.28 });
-        // Curved neck + fierce tapered snout + horns + glowing jaw
-        const neck = M4.mul(body, M4.mul(M4.tr(0, 0.42, 1.05), M4.rx(-0.35)));
-        emitMesh(GEO.torso, M4.mul(neck, M4.sc(0.9, 1.1, 0.9)), '#b91c1c', { flash: f, stroke: false });
-        const head = M4.mul(neck, M4.mul(M4.tr(0, 0.56, 0.32), M4.rx(0.55 + Math.sin(time * 5) * 0.08)));
-        emitMesh(GEO.head, M4.mul(head, M4.sc(1.5, 1.25, 1.85)), '#dc2626', { flash: f, spec: 0.45, stroke: false });
-        emitMesh(GEO.spearTip, M4.mul(head, M4.mul(M4.tr(0, 0.02, 0.62), M4.mul(M4.rx(Math.PI / 2), M4.sc(2.1, 1.5, 1.3)))), '#991b1b', { flash: f, stroke: false });
-        // Fiery open jaw glow
-        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.22, 0.45), M4.sc(0.45, 0.14, 0.65))), '#fb923c', { emissive: 0.9, stroke: false });
-        emitMesh(GEO.spire, M4.mul(head, M4.mul(M4.tr(-0.26, 0.42, -0.18), M4.rx(-0.6))), '#fde047', { flash: f, stroke: false });
-        emitMesh(GEO.spire, M4.mul(head, M4.mul(M4.tr( 0.26, 0.42, -0.18), M4.rx(-0.6))), '#fde047', { flash: f, stroke: false });
-        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(-0.22, 0.14, 0.32), M4.sc(0.14, 0.1, 0.08))), '#fef08a', { emissive: 1.0, stroke: false });
-        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr( 0.22, 0.14, 0.32), M4.sc(0.14, 0.1, 0.08))), '#fef08a', { emissive: 1.0, stroke: false });
-        // Segmented whipping tail
-        let tail = M4.mul(body, M4.tr(0, -0.08, -1.2));
-        for (let i = 0; i < 4; i++) {
-          tail = M4.mul(tail, M4.mul(M4.ry(Math.sin(time * 5 + i) * 0.26), M4.tr(0, 0.05, -0.46)));
-          emitMesh(GEO.torso, M4.mul(tail, M4.mul(M4.rx(Math.PI / 2), M4.sc(0.72 - i * 0.13, 0.85, 0.72 - i * 0.13))), '#7f1d1d', { flash: f, stroke: false });
+        const hover = Math.sin(time * 3.8 + e.phase) * 0.24;
+        const body = M4.mul(root, M4.tr(0, 1.95 + hover, 0));
+        emitMesh(GEO.dragonBody, M4.mul(body, M4.rx(Math.PI / 2)), '#881313', { flash: f, spec: 0.5, shininess: 18 });
+        emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, -0.45, 0.05), M4.sc(0.82, 0.20, 1.65))), '#eab308', { flash: f, spec: 0.45 });
+        const flap = Math.sin(time * 7.2) * 0.60;
+        emitMesh(GEO.wingL, M4.mul(body, M4.mul(M4.tr(-0.65, 0.36, 0.05), M4.rz(flap - 0.1))), '#b91c1c', { flash: f });
+        emitMesh(GEO.wingR, M4.mul(body, M4.mul(M4.tr( 0.65, 0.36, 0.05), M4.rz(-flap + 0.1))), '#b91c1c', { flash: f });
+        // Curved serpentine neck & horned dragon skull
+        const neck = M4.mul(body, M4.mul(M4.tr(0, 0.48, 1.15), M4.rx(-0.38)));
+        emitMesh(GEO.cuirass, M4.mul(neck, M4.sc(0.82, 1.25, 0.85)), '#991b1b', { flash: f, spec: 0.4 });
+        const head = M4.mul(neck, M4.mul(M4.tr(0, 0.62, 0.25), M4.rx(0.65 + Math.sin(time * 5) * 0.07)));
+        emitMesh(GEO.dragonHead, M4.mul(head, M4.rx(Math.PI / 2)), '#dc2626', { flash: f, spec: 0.55 });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.20, 0.46), M4.sc(0.42, 0.13, 0.68))), '#fb923c', { emissive: 0.95 });
+        emitMesh(GEO.spearTip, M4.mul(head, M4.mul(M4.tr(-0.26, 0.38, -0.18), M4.mul(M4.rx(-0.9), M4.sc(0.8, 1.1, 0.8)))), '#fde047', { flash: f, spec: 0.8 });
+        emitMesh(GEO.spearTip, M4.mul(head, M4.mul(M4.tr( 0.26, 0.38, -0.18), M4.mul(M4.rx(-0.9), M4.sc(0.8, 1.1, 0.8)))), '#fde047', { flash: f, spec: 0.8 });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(-0.22, 0.14, 0.28), M4.sc(0.12, 0.09, 0.08))), '#fef08a', { emissive: 1.0 });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr( 0.22, 0.14, 0.28), M4.sc(0.12, 0.09, 0.08))), '#fef08a', { emissive: 1.0 });
+        let tail = M4.mul(body, M4.tr(0, -0.05, -1.25));
+        for (let i = 0; i < 5; i++) {
+          tail = M4.mul(tail, M4.mul(M4.ry(Math.sin(time * 5 + i * 0.7) * 0.26), M4.tr(0, 0.03, -0.44)));
+          emitMesh(GEO.cuirass, M4.mul(tail, M4.mul(M4.rx(Math.PI / 2), M4.sc(0.68 - i * 0.11, 0.82, 0.68 - i * 0.11))), '#7f1d1d', { flash: f });
         }
         return;
       }
 
       if (e.type === 'dau') {
-        const stomp = Math.sin(e.phase * 1.4) * 0.4;
-        [-0.36, 0.36].forEach((lx, i) => {
-          emitMesh(GEO.limb, M4.mul(root, M4.mul(M4.tr(lx, 0.5, 0), M4.mul(M4.rx(i ? stomp : -stomp), M4.sc(1.8, 1.8, 1.8)))), '#451a03', { flash: f, stroke: false });
+        const stomp = Math.sin(e.phase * 1.4) * 0.42;
+        [-0.38, 0.38].forEach((lx, i) => {
+          const hip = M4.mul(root, M4.mul(M4.tr(lx, 0.72, 0), M4.rx(i ? stomp : -stomp)));
+          emitMesh(GEO.thigh, M4.mul(hip, M4.tr(0, -0.32, 0)), '#451a03', { flash: f });
+          emitMesh(GEO.boot, M4.mul(hip, M4.mul(M4.tr(0, -0.62, 0.1), M4.sc(1.5, 1.3, 1.5))), '#27170d', { flash: f });
         });
-        const b = M4.mul(root, M4.tr(0, 1.45 + Math.abs(Math.sin(e.phase * 1.4)) * 0.08, 0));
-        emitMesh(GEO.torso, M4.mul(b, M4.sc(1.75, 1.55, 1.5)), '#7c2d12', { flash: f, stroke: false });
-        emitMesh(GEO.head, M4.mul(b, M4.mul(M4.tr(0, 0.72, 0.18), M4.sc(1.3, 1.2, 1.2))), '#9a3412', { flash: f, stroke: false });
-        emitMesh(GEO.spire, M4.mul(b, M4.mul(M4.tr(-0.32, 1.05, 0.1), M4.rz(0.5))), '#e7e5e4', { flash: f, stroke: false });
-        emitMesh(GEO.spire, M4.mul(b, M4.mul(M4.tr( 0.32, 1.05, 0.1), M4.rz(-0.5))), '#e7e5e4', { flash: f, stroke: false });
-        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.14, 0.76, 0.46), M4.sc(0.11, 0.08, 0.05))), '#fde047', { emissive: 0.9, stroke: false });
-        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.14, 0.76, 0.46), M4.sc(0.11, 0.08, 0.05))), '#fde047', { emissive: 0.9, stroke: false });
-        const arm = M4.mul(b, M4.mul(M4.tr(0.82, 0.15, 0.2), M4.rx(-0.8 + Math.sin(e.phase * 1.4) * 0.45)));
-        emitMesh(GEO.limb, M4.mul(arm, M4.sc(1.4, 1.5, 1.4)), '#57534e', { flash: f, stroke: false });
-        emitMesh(GEO.rock, M4.mul(arm, M4.mul(M4.tr(0, -0.82, 0.15), M4.sc(0.45, 0.65, 0.45))), '#78716c', { flash: f, stroke: false });
+        const b = M4.mul(root, M4.tr(0, 1.48 + Math.abs(Math.sin(e.phase * 1.4)) * 0.08, 0));
+        emitMesh(GEO.ogreTorso, M4.mul(b, M4.sc(1.22, 1.25, 1.15)), '#7c2d12', { flash: f, spec: 0.2 });
+        emitMesh(GEO.pauldron, M4.mul(b, M4.mul(M4.tr(-0.78, 0.35, 0), M4.sc(1.6, 1.5, 1.6))), '#57534e', { flash: f });
+        emitMesh(GEO.pauldron, M4.mul(b, M4.mul(M4.tr( 0.78, 0.35, 0), M4.sc(1.6, 1.5, 1.6))), '#57534e', { flash: f });
+        emitMesh(GEO.head, M4.mul(b, M4.mul(M4.tr(0, 0.74, 0.18), M4.sc(1.38, 1.25, 1.3))), '#9a3412', { flash: f });
+        emitMesh(GEO.spearTip, M4.mul(b, M4.mul(M4.tr(-0.34, 1.02, 0.12), M4.mul(M4.rz(0.55), M4.sc(0.9, 0.85, 0.9)))), '#e7e5e4', { flash: f });
+        emitMesh(GEO.spearTip, M4.mul(b, M4.mul(M4.tr( 0.34, 1.02, 0.12), M4.mul(M4.rz(-0.55), M4.sc(0.9, 0.85, 0.9)))), '#e7e5e4', { flash: f });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.12, 0.78, 0.48), M4.sc(0.11, 0.08, 0.05))), '#fde047', { emissive: 0.95 });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.12, 0.78, 0.48), M4.sc(0.11, 0.08, 0.05))), '#fde047', { emissive: 0.95 });
+        const arm = M4.mul(b, M4.mul(M4.tr(0.84, 0.18, 0.2), M4.rx(-0.85 + Math.sin(e.phase * 1.4) * 0.42)));
+        emitMesh(GEO.arm, M4.mul(arm, M4.sc(1.6, 1.6, 1.6)), '#57534e', { flash: f });
+        emitMesh(GEO.maceHead, M4.mul(arm, M4.mul(M4.tr(0, -0.78, 0.18), M4.sc(1.6, 1.9, 1.6))), '#78716c', { flash: f, spec: 0.3 });
         return;
       }
 
       if (e.type === 'albasty') {
-        const flt = 1.15 + Math.sin(time * 4 + e.phase) * 0.25;
+        const flt = 1.18 + Math.sin(time * 3.8 + e.phase) * 0.24;
         const b = M4.mul(root, M4.tr(0, flt, 0));
-        emitMesh(GEO.torso, M4.mul(b, M4.sc(1.05, 1.65, 0.95)), '#4c1d95', { flash: f, emissive: 0.15, stroke: false });
-        emitMesh(GEO.orb, M4.mul(b, M4.mul(M4.tr(0, 0.22, 0), M4.sc(0.85, 0.85, 0.85))), '#c084fc', { flash: f, emissive: 0.75, stroke: false });
-        emitMesh(GEO.head, M4.mul(b, M4.tr(0, 0.72, 0)), '#1e1b4b', { flash: f, stroke: false });
-        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.09, 0.74, 0.24), M4.sc(0.08, 0.06, 0.04))), '#fde047', { emissive: 0.95, stroke: false });
-        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.09, 0.74, 0.24), M4.sc(0.08, 0.06, 0.04))), '#fde047', { emissive: 0.95, stroke: false });
+        emitMesh(GEO.skirt, M4.mul(b, M4.mul(M4.tr(0, -0.15, 0), M4.sc(1.4, 2.2, 1.25))), '#3b0764', { flash: f, emissive: 0.15 });
+        emitMesh(GEO.orb, M4.mul(b, M4.mul(M4.tr(0, 0.22, 0), M4.sc(0.85, 0.85, 0.85))), '#c084fc', { flash: f, emissive: 0.8 });
+        emitMesh(GEO.head, M4.mul(b, M4.tr(0, 0.74, 0)), '#1e1b4b', { flash: f });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.08, 0.76, 0.24), M4.sc(0.08, 0.055, 0.04))), '#fde047', { emissive: 0.98 });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.08, 0.76, 0.24), M4.sc(0.08, 0.055, 0.04))), '#fde047', { emissive: 0.98 });
         return;
       }
 
-      // Жезтырнақ (Copper-Clawed Demoness)
-      const sw = Math.sin(e.phase * 2.2) * 0.55;
+      // Жезтырнақ (Sleek Copper-Clawed Demoness)
+      const sw = Math.sin(e.phase * 2.2) * 0.56;
       [-0.16, 0.16].forEach((lx, i) => {
-        emitMesh(GEO.limb, M4.mul(root, M4.mul(M4.tr(lx, 0.45, 0), M4.rx(i ? sw : -sw))), '#14532d', { flash: f, stroke: false });
+        emitMesh(GEO.thigh, M4.mul(root, M4.mul(M4.tr(lx, 0.45, 0), M4.rx(i ? sw : -sw))), '#14532d', { flash: f });
       });
-      const b = M4.mul(root, M4.mul(M4.tr(0, 0.92, 0), M4.rx(0.18)));
-      emitMesh(GEO.torso, M4.mul(b, M4.sc(0.88, 0.92, 0.75)), '#166534', { flash: f, stroke: false });
-      emitMesh(GEO.head, M4.mul(b, M4.tr(0, 0.5, 0.06)), '#4ade80', { flash: f, stroke: false });
-      emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.07, 0.52, 0.28), M4.sc(0.06, 0.05, 0.04))), '#facc15', { emissive: 0.9, stroke: false });
-      emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.07, 0.52, 0.28), M4.sc(0.06, 0.05, 0.04))), '#facc15', { emissive: 0.9, stroke: false });
-      [-0.38, 0.38].forEach(sx => {
-        const a = M4.mul(b, M4.mul(M4.tr(sx, 0.12, 0.1), M4.rx(-1.1 + sw * 0.4)));
-        emitMesh(GEO.spearTip, M4.mul(a, M4.mul(M4.tr(0, -0.35, 0), M4.mul(M4.rx(Math.PI), M4.sc(0.8, 1.4, 0.5)))), '#f59e0b', { flash: f, spec: 0.95, stroke: false });
+      const b = M4.mul(root, M4.mul(M4.tr(0, 0.96, 0), M4.rx(0.18)));
+      emitMesh(GEO.cuirass, M4.mul(b, M4.sc(0.84, 0.96, 0.74)), '#166534', { flash: f });
+      emitMesh(GEO.head, M4.mul(b, M4.tr(0, 0.52, 0.06)), '#4ade80', { flash: f });
+      emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.07, 0.54, 0.28), M4.sc(0.06, 0.045, 0.04))), '#fde047', { emissive: 0.95 });
+      emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.07, 0.54, 0.28), M4.sc(0.06, 0.045, 0.04))), '#fde047', { emissive: 0.95 });
+      [-0.36, 0.36].forEach(sx => {
+        const a = M4.mul(b, M4.mul(M4.tr(sx, 0.14, 0.12), M4.rx(-1.15 + sw * 0.4)));
+        emitMesh(GEO.spearTip, M4.mul(a, M4.mul(M4.tr(0, -0.35, 0), M4.mul(M4.rx(Math.PI), M4.sc(0.75, 1.45, 0.5)))), '#f59e0b', { flash: f, spec: 0.95, shininess: 26 });
       });
     }
 
     // =========================================================================
-    //  3D LANDMARKS FOR ALL 12 MAPS
+    //  REALISTIC 3D KAZAKH LANDMARKS (All 12 Maps)
     // =========================================================================
-    function buildLandmark3D(type, x, z, idx) {
+    function buildLandmark3D(type, x, z) {
       const m = M4.tr(x, 0, z);
+      drawShadow(x, z, type === 'yurt' || type === 'mazar' || type === 'palace' ? 1.95 : 1.05, 0.02);
       if (type === 'yurt') {
-        emitMesh(GEO.yurtWall, M4.mul(m, M4.tr(0, 0.6, 0)), '#f5f5f4', { fogScale: 0.85, stroke: false });
-        emitMesh(GEO.yurtRoof, M4.mul(m, M4.tr(0, 1.18, 0)), '#e7e5e4', { fogScale: 0.85, stroke: false });
-        emitMesh(GEO.belt, M4.mul(m, M4.mul(M4.tr(0, 1.15, 0), M4.sc(4.65, 0.9, 4.65))), '#b91c1c', { fogScale: 0.85, stroke: false });
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.48, 1.66), M4.sc(0.68, 0.96, 0.14))), '#78350f', { fogScale: 0.85, stroke: false });
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 2.08, 0), M4.sc(0.55, 0.1, 0.55))), '#b45309', { fogScale: 0.85, stroke: false });
+        emitMesh(GEO.yurtWall, m, '#f5f5f4', { fogScale: 0.85 });
+        emitMesh(GEO.yurtRoof, M4.mul(m, M4.tr(0, 1.22, 0)), '#ecebe8', { fogScale: 0.85 });
+        emitMesh(GEO.belt, M4.mul(m, M4.mul(M4.tr(0, 1.16, 0), M4.sc(4.78, 0.95, 4.78))), '#991b1b', { fogScale: 0.85 });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.50, 1.72), M4.sc(0.72, 1.0, 0.14))), '#6b3a19', { fogScale: 0.85 });
+        emitMesh(GEO.belt, M4.mul(m, M4.mul(M4.tr(0, 2.18, 0), M4.sc(0.95, 0.5, 0.95))), '#92400e', { fogScale: 0.85 });
       } else if (type === 'pine' || type === 'snow') {
-        emitMesh(GEO.limb, M4.mul(m, M4.mul(M4.tr(0, 0.5, 0), M4.sc(1.8, 2.2, 1.8))), '#5c2d16', { fogScale: 0.9, stroke: false });
-        const leaf = type === 'snow' ? '#e2e8f0' : '#15803d';
-        emitMesh(GEO.pine, M4.mul(m, M4.tr(0, 1.75, 0)), leaf, { fogScale: 0.9, stroke: false });
-        emitMesh(GEO.pine, M4.mul(m, M4.mul(M4.tr(0, 2.55, 0), M4.sc(0.75, 0.78, 0.75))), type === 'snow' ? '#ffffff' : '#16a34a', { fogScale: 0.9, stroke: false });
+        emitMesh(GEO.thigh, M4.mul(m, M4.mul(M4.tr(0, 0.5, 0), M4.sc(1.6, 2.3, 1.6))), '#5c2d16', { fogScale: 0.9 });
+        const leaf = type === 'snow' ? '#e2e8f0' : '#166534';
+        emitMesh(GEO.pine, M4.mul(m, M4.tr(0, 1.55, 0)), leaf, { fogScale: 0.9 });
+        emitMesh(GEO.pine, M4.mul(m, M4.mul(M4.tr(0, 2.35, 0), M4.sc(0.78, 0.82, 0.78))), type === 'snow' ? '#f8fafc' : '#15803d', { fogScale: 0.9 });
+        emitMesh(GEO.pine, M4.mul(m, M4.mul(M4.tr(0, 3.05, 0), M4.sc(0.54, 0.65, 0.54))), type === 'snow' ? '#ffffff' : '#22c55e', { fogScale: 0.9 });
       } else if (type === 'mazar' || type === 'palace') {
-        const col = type === 'palace' ? '#fef08a' : '#d6d3d1';
-        const domeCol = type === 'palace' ? '#f59e0b' : '#38bdf8';
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.9, 0), M4.sc(2.2, 1.8, 2.2))), col, { fogScale: 0.8, stroke: false });
-        emitMesh(GEO.mazarDome, M4.mul(m, M4.tr(0, 1.78, 0)), domeCol, { fogScale: 0.8, spec: type === 'palace' ? 0.9 : 0.45, stroke: false });
-        emitMesh(GEO.spire, M4.mul(m, M4.tr(0, 3.12, 0)), '#fde047', { fogScale: 0.8, spec: 0.9, stroke: false });
-        // Twin corner minarets & glowing arched doorway
-        [-1.08, 1.08].forEach(cx => {
-          emitMesh(GEO.torso, M4.mul(m, M4.mul(M4.tr(cx, 1.15, 1.05), M4.sc(0.45, 3.2, 0.45))), col, { fogScale: 0.8, stroke: false });
-          emitMesh(GEO.spire, M4.mul(m, M4.mul(M4.tr(cx, 2.38, 1.05), M4.sc(1.5, 1.3, 1.5))), domeCol, { fogScale: 0.8, stroke: false });
+        const col = type === 'palace' ? '#f6df98' : '#d6d3d1';
+        const domeCol = type === 'palace' ? '#eab308' : '#0284c7';
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.95, 0), M4.sc(2.3, 1.9, 2.3))), col, { fogScale: 0.8 });
+        emitMesh(GEO.onionDome, M4.mul(m, M4.tr(0, 1.88, 0)), domeCol, { fogScale: 0.8, spec: type === 'palace' ? 0.95 : 0.6, shininess: 22 });
+        [-1.12, 1.12].forEach(cx => {
+          emitMesh(GEO.cuirass, M4.mul(m, M4.mul(M4.tr(cx, 1.15, 1.05), M4.sc(0.45, 3.4, 0.45))), col, { fogScale: 0.8 });
+          emitMesh(GEO.spearTip, M4.mul(m, M4.mul(M4.tr(cx, 2.52, 1.05), M4.sc(1.6, 1.35, 1.6))), domeCol, { fogScale: 0.8, spec: 0.6 });
         });
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.62, 1.14), M4.sc(0.75, 1.22, 0.08))), '#1e1b4b', { fogScale: 0.8, stroke: false });
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.6, 1.18), M4.sc(0.28, 0.42, 0.04))), '#fbbf24', { emissive: 0.85, stroke: false });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.65, 1.16), M4.sc(0.76, 1.28, 0.08))), '#1e1b4b', { fogScale: 0.8 });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.62, 1.20), M4.sc(0.28, 0.42, 0.04))), '#fbbf24', { emissive: 0.9 });
       } else if (type === 'balbal') {
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 1.0, 0), M4.sc(0.75, 2.0, 0.55))), '#78716c', { fogScale: 0.9, stroke: false });
-        emitMesh(GEO.head, M4.mul(m, M4.mul(M4.tr(0, 2.2, 0), M4.sc(1.5, 1.5, 1.2))), '#a8a29e', { fogScale: 0.9, stroke: false });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 1.0, 0), M4.sc(0.75, 2.0, 0.55))), '#78716c', { fogScale: 0.9 });
+        emitMesh(GEO.head, M4.mul(m, M4.mul(M4.tr(0, 2.22, 0), M4.sc(1.5, 1.45, 1.2))), '#a8a29e', { fogScale: 0.9 });
       } else if (type === 'torch' || type === 'lava') {
-        emitMesh(GEO.torso, M4.mul(m, M4.mul(M4.tr(0, 0.9, 0), M4.sc(type === 'lava' ? 2.2 : 0.8, type === 'lava' ? 2.8 : 2.2, type === 'lava' ? 2.2 : 0.8))), '#44403c', { fogScale: 0.9, stroke: false });
-        const glow = type === 'lava' ? 2.1 : 1.75;
-        emitMesh(GEO.orb, M4.mul(m, M4.mul(M4.tr(0, glow, 0), M4.sc(1.3, 1.6, 1.3))), '#f97316', { emissive: 0.95, stroke: false });
+        emitMesh(GEO.cuirass, M4.mul(m, M4.mul(M4.tr(0, 0.9, 0), M4.sc(type === 'lava' ? 2.4 : 0.78, type === 'lava' ? 3.0 : 2.3, type === 'lava' ? 2.4 : 0.78))), '#44403c', { fogScale: 0.9 });
+        emitMesh(GEO.orb, M4.mul(m, M4.mul(M4.tr(0, type === 'lava' ? 2.1 : 1.78, 0), M4.sc(1.3, 1.65, 1.3))), '#f97316', { emissive: 1.0 });
       } else {
-        emitMesh(GEO.rock, M4.mul(m, M4.mul(M4.tr(0, 0.4, 0), M4.sc(2.2, 1.2, 1.4))), curMap.mtn2, { fogScale: 0.95, stroke: false });
+        emitMesh(GEO.rock, M4.mul(m, M4.mul(M4.tr(0, 0.35, 0), M4.sc(2.4, 1.15, 1.5))), curMap.mtn2, { fogScale: 0.92 });
       }
     }
 
     function buildFinishGate3D(x, time) {
       const m = M4.tr(x, 0, 0);
-      [-2.8, 2.8].forEach(pz => {
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 2.0, pz), M4.sc(0.65, 4.0, 0.65))), '#92400e');
-        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 4.1, pz), M4.sc(0.9, 0.35, 0.9))), '#fde047', { spec: 0.9 });
+      [-2.9, 2.9].forEach(pz => {
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 2.1, pz), M4.sc(0.7, 4.2, 0.7))), '#78350f');
+        emitMesh(GEO.onionDome, M4.mul(m, M4.mul(M4.tr(0, 4.2, pz), M4.sc(0.45, 0.45, 0.45))), '#fde047', { spec: 0.95 });
       });
-      emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 3.85, 0), M4.sc(0.75, 0.6, 6.4))), '#f59e0b', { spec: 0.85 });
-      // Shimmering portal field
-      emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 1.85, 0), M4.sc(0.12, 3.4, 4.9))), '#fde047', { emissive: 0.85, stroke: false, alpha: 0.35 + Math.sin(time * 6) * 0.12 });
+      emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 3.9, 0), M4.sc(0.8, 0.65, 6.7))), '#f59e0b', { spec: 0.9 });
+      emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 1.9, 0), M4.sc(0.14, 3.5, 5.1))), '#fde047', { emissive: 0.9, alpha: 0.34 + Math.sin(time * 5.5) * 0.14 });
     }
 
     // =========================================================================
-    //  GAME STATE & LOOP
+    //  GAME STATE, UI & LOOP
     // =========================================================================
-    const STARS = Array.from({ length: 48 }, () => ({ x: Math.random(), y: Math.random() * 0.46, r: 0.8 + Math.random() * 1.6 }));
+    const STARS = Array.from({ length: 50 }, () => ({ x: Math.random(), y: Math.random() * 0.46, r: 0.8 + Math.random() * 1.5 }));
     const WEATHER = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.9 }));
+    const CLOUDS = Array.from({ length: 6 }, (_, i) => ({ x: i / 6, y: 0.14 + (i % 3) * 0.08, w: 72 + (i % 2) * 44 }));
 
     let player, enemies = [], arrows = [], slashes = [], particles = [], texts = [], pickups = [];
     let spawnCd = 0, shake = 0, hitstop = 0, runCoins = 0, boss = null, time = 0, worldCamX = 0, levelLen = 46;
@@ -914,12 +994,12 @@
       const d = I18N[LANGS[langIdx]];
       document.getElementById('langBtn').textContent = LANGS[langIdx].toUpperCase();
       document.getElementById('tTitle').textContent = d.title;
-      document.getElementById('tSub').textContent = d.sub;
       document.getElementById('tSpinHint').textContent = d.spin;
       document.getElementById('lblDmg').textContent = d.dmg;
       document.getElementById('lblSpd').textContent = d.spd;
-      document.getElementById('atkBtn').textContent = d.combo;
-      document.getElementById('jmpBtn').textContent = d.jump;
+      document.getElementById('atkLabel').textContent = d.combo;
+      document.getElementById('jmpLabel').textContent = d.jump;
+      document.getElementById('ultLabel').textContent = d.ult;
       document.getElementById('playBtn').textContent = `⚔️ ${d.fight} ${state.selectedLvl}`;
       updateHeroCard();
     }
@@ -941,14 +1021,15 @@
       document.getElementById('upgBtn').onclick = () => {
         if (state.coins >= upCost) {
           state.coins -= upCost; state.heroUp[h.id] = lv + 1;
-          persist(); SFX.win(); updateHeroCard();
+          persist(); SFX.win(); buzz(25); updateHeroCard();
         }
       };
     }
 
     function renderMenu() {
       curMap = MAPS[Math.max(0, Math.min(MAPS.length - 1, state.selectedLvl - 1))];
-      curFogRgb = hexToRgb(curMap.fog); curLight = curMap.light;
+      curFogRgb = hexToRgb(curMap.fog); curFillRgb = hexToRgb(curMap.fill); curLight = curMap.light;
+      document.getElementById('gfxBtn').textContent = state.eco ? 'ECO' : 'HI';
       let lv = '';
       for (let i = 1; i <= 12; i++) {
         const isBoss = i % 3 === 0, locked = i > state.unlockedLvl;
@@ -956,16 +1037,16 @@
       }
       document.getElementById('levelGrid').innerHTML = lv;
       document.querySelectorAll('.lvl-btn').forEach(el => el.onclick = () => {
-        SFX.ui(); state.selectedLvl = +el.dataset.l; renderMenu();
+        SFX.ui(); buzz(12); state.selectedLvl = +el.dataset.l; renderMenu();
       });
       applyLang();
     }
 
     function startLevel(lvl) {
-      SFX.ui(); SFX.init();
+      SFX.ui(); SFX.init(); buzz(18);
       state.selectedLvl = lvl; state.screen = 'play';
       curMap = MAPS[Math.max(0, Math.min(MAPS.length - 1, lvl - 1))];
-      curFogRgb = hexToRgb(curMap.fog); curLight = curMap.light;
+      curFogRgb = hexToRgb(curMap.fog); curFillRgb = hexToRgb(curMap.fill); curLight = curMap.light;
       const h = curHero();
       player = { x: 0, y: 0, z: 0, vy: 0, face: 1, hp: h.hp, maxHp: h.hp, atkCd: 0, swing: 0, combo: 0, comboTimer: 0, invuln: 0, ult: 0, walk: 0, moving: false };
       enemies = []; arrows = []; slashes = []; particles = []; texts = []; pickups = []; boss = null;
@@ -974,21 +1055,20 @@
       document.getElementById('mapTag').textContent = curMap.name;
       document.getElementById('menuOverlay').classList.add('hidden');
       document.getElementById('endOverlay').classList.add('hidden');
-      ['gameHud','mapTag','joystick','actBar'].forEach(i => document.getElementById(i).classList.remove('hidden'));
+      ['progTrack','gameHud','mapTag','joystick','actBar'].forEach(i => document.getElementById(i).classList.remove('hidden'));
       document.getElementById('bossBar').classList.add('hidden');
       updateHud();
     }
 
     function backToMenu() {
       SFX.ui(); state.screen = 'menu';
-      ['gameHud','mapTag','joystick','actBar','bossBar','endOverlay'].forEach(i => document.getElementById(i).classList.add('hidden'));
+      ['progTrack','gameHud','mapTag','joystick','actBar','bossBar','comboBadge','endOverlay'].forEach(i => document.getElementById(i).classList.add('hidden'));
       document.getElementById('menuOverlay').classList.remove('hidden');
       renderMenu();
     }
 
     function spawnEnemy(isBoss = false) {
-      const lvl = state.selectedLvl;
-      const z = (Math.random() - 0.5) * 4.2;
+      const lvl = state.selectedLvl, z = (Math.random() - 0.5) * 4.2;
       if (isBoss) {
         boss = { x: player.x + 11.5, y: 0, z: 0, face: -1, hp: 360 + lvl * 95, maxHp: 360 + lvl * 95, spd: 2.3, dmg: 18 + lvl * 2, type: 'dragon', name: lvl === 12 ? 'ҰЛЫ АЙДАҺАР' : 'АЙДАҺАР', hitFlash: 0, atkCd: 0, phase: 0 };
         enemies.push(boss);
@@ -996,17 +1076,17 @@
         document.getElementById('bossName').textContent = boss.name;
         return;
       }
-      const r = Math.random();
-      const side = Math.random() < 0.25 ? -9.5 : 10.5;
+      const r = Math.random(), side = Math.random() < 0.25 ? -9.5 : 10.5;
       let type = 'zhez', hp = 42 + lvl * 11, spd = 2.6 + lvl * 0.08, dmg = 8 + lvl;
       if (r > 0.78) { type = 'dau'; hp = 105 + lvl * 20; spd = 1.6 + lvl * 0.05; dmg = 16 + lvl; }
       else if (r > 0.52) { type = 'albasty'; hp = 50 + lvl * 11; spd = 2.2 + lvl * 0.07; dmg = 11 + lvl; }
       enemies.push({ x: player.x + side, y: 0, z, face: side > 0 ? -1 : 1, hp, maxHp: hp, spd, dmg, type, hitFlash: 0, atkCd: 0, phase: Math.random() * 6 });
     }
 
-    function spawnFx3D(x, y, z, color, n = 10) {
+    function spawnFx3D(x, y, z, color, n = 9) {
+      if (state.eco) n = Math.ceil(n / 2);
       for (let i = 0; i < n; i++) {
-        particles.push({ x, y, z, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 4, vz: (Math.random() - 0.5) * 3, life: 1, color, sz: 4 + Math.random() * 4 });
+        particles.push({ x, y, z, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 4, vz: (Math.random() - 0.5) * 3, life: 1, color, sz: 3.5 + Math.random() * 4 });
       }
     }
 
@@ -1025,11 +1105,14 @@
 
     function attack() {
       if (!player || state.screen !== 'play' || player.atkCd > 0) return;
-      const h = curHero();
-      player.combo = (player.combo % 3) + 1; player.comboTimer = 38;
+      const h = curHero(), d = I18N[LANGS[langIdx]];
+      player.combo = (player.combo % 3) + 1; player.comboTimer = 42;
       const fin = player.combo === 3;
       player.atkCd = fin ? 0.34 : 0.19; player.swing = 1;
-      SFX.slash(fin);
+      SFX.slash(fin); buzz(fin ? 30 : 12);
+      const cb = document.getElementById('comboBadge');
+      cb.textContent = fin ? d.smash : `x${player.combo}`;
+      cb.classList.remove('hidden');
       if (h.type === 'bow') {
         arrows.push({ x: player.x + player.face * 0.8, y: 1.35, z: player.z, vx: player.face * 17, dmg: Math.round(h.dmg * (fin ? 1.65 : 1)), life: 1.0 });
         return;
@@ -1039,28 +1122,28 @@
       for (const e of enemies) {
         const dx = e.x - player.x, dz = Math.abs(e.z - player.z);
         if (Math.abs(dx) <= h.range + (e.type === 'dragon' ? 1.4 : 0.5) && dz < 1.65 && (dx * player.face >= -0.8)) {
-          dmgEnemy(e, Math.round(h.dmg * (fin ? 1.9 : 1)), fin ? 1.35 : 0.48, fin ? 'SMASH!' : '');
+          dmgEnemy(e, Math.round(h.dmg * (fin ? 1.9 : 1)), fin ? 1.35 : 0.48, fin ? d.smash : '');
           hit = true;
         }
       }
       if (hit) { SFX.hit(fin); shake = Math.max(shake, fin ? 10 : 4); if (fin) hitstop = 0.06; }
     }
 
-    function jump() { if (player && player.y === 0) { player.vy = 9.5; SFX.jump(); } }
+    function jump() { if (player && player.y === 0) { player.vy = 9.5; SFX.jump(); buzz(10); } }
     function useUlt() {
       if (!player || player.ult < 100 || state.screen !== 'play') return;
-      player.ult = 0; shake = 14; hitstop = 0.08; SFX.ult();
+      player.ult = 0; shake = 14; hitstop = 0.08; SFX.ult(); buzz(60);
       const h = curHero(), d = I18N[LANGS[langIdx]];
-      slashes.push({ x: player.x, y: 1.0, z: player.z, r: 5.5, color: h.trim, ring: true, life: 1 });
-      enemies.forEach(e => { if (Math.hypot(e.x - player.x, e.z - player.z) < 6.5) dmgEnemy(e, Math.round(h.dmg * 2.8), 1.8, d.ultWord); });
+      slashes.push({ x: player.x, y: 1.0, z: player.z, r: 5.8, color: h.trim, ring: true, life: 1 });
+      enemies.forEach(e => { if (Math.hypot(e.x - player.x, e.z - player.z) < 6.8) dmgEnemy(e, Math.round(h.dmg * 2.8), 1.85, d.ultWord); });
       spawnFx3D(player.x, 1.3, player.z, h.trim, 24);
     }
 
     function finish(win) {
       state.screen = 'end';
       const d = I18N[LANGS[langIdx]];
-      if (win) SFX.win();
-      ['joystick','actBar'].forEach(i => document.getElementById(i).classList.add('hidden'));
+      if (win) { SFX.win(); buzz([30, 40, 60]); }
+      ['joystick','actBar','comboBadge'].forEach(i => document.getElementById(i).classList.add('hidden'));
       document.getElementById('endOverlay').classList.remove('hidden');
       document.getElementById('endTitle').textContent = win ? d.win : d.lose;
       state.lastReward = win ? (60 + state.selectedLvl * 25 + runCoins) : Math.floor(runCoins / 2);
@@ -1081,14 +1164,14 @@
 
     function updateHud() {
       if (!player) return;
-      const d = I18N[LANGS[langIdx]];
+      const pctFin = Math.min(100, Math.max(0, Math.round((player.x / levelLen) * 100)));
       document.getElementById('hpFill').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
       document.getElementById('hpTxt').textContent = Math.max(0, Math.round(player.hp));
-      document.getElementById('progTxt').textContent = `${Math.min(100, Math.max(0, Math.round((player.x / levelLen) * 100)))}%`;
+      document.getElementById('progTxt').textContent = pctFin + '%';
+      document.getElementById('progFill').style.width = pctFin + '%';
       document.getElementById('coinTxt').textContent = state.coins + runCoins;
-      const uBtn = document.getElementById('ultBtn');
       document.getElementById('ultTxt').textContent = player.ult >= 100 ? 'OK!' : `${Math.floor(player.ult)}%`;
-      uBtn.classList.toggle('ready', player.ult >= 100);
+      document.getElementById('ultBtn').classList.toggle('ready', player.ult >= 100);
       if (boss && boss.hp > 0) {
         const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
         document.getElementById('bossFill').style.width = pct + '%';
@@ -1099,10 +1182,7 @@
     let lastTs = performance.now();
     function update(dt) {
       time += dt;
-      if (state.screen !== 'play') {
-        if (!menuDrag) menuSpin += dt * 0.72;
-        return;
-      }
+      if (state.screen !== 'play') { if (!menuDrag) menuSpin += dt * 0.65; return; }
       if (hitstop > 0) { hitstop -= dt; return; }
       const h = curHero();
       let vx = (keys['KeyD']||keys['ArrowRight']?1:0) - (keys['KeyA']||keys['ArrowLeft']?1:0);
@@ -1123,16 +1203,15 @@
       }
       if (player.atkCd > 0) player.atkCd -= dt;
       if (player.swing > 0) player.swing = Math.max(0, player.swing - dt * 5.2);
-      if (player.comboTimer > 0) player.comboTimer -= dt * 60; else player.combo = 0;
+      if (player.comboTimer > 0) player.comboTimer -= dt * 60;
+      else { player.combo = 0; document.getElementById('comboBadge').classList.add('hidden'); }
       if (player.invuln > 0) player.invuln -= dt;
       if (shake > 0.2) shake *= 0.85; else shake = 0;
 
-      // Smooth 3D camera tracking
       worldCamX += ((player.x + player.face * 1.4) - worldCamX) * Math.min(1, dt * 4.8);
 
-      // Infinite enemy waves until finish
       spawnCd -= dt * 60;
-      if (spawnCd <= 0 && enemies.length < 7) { spawnEnemy(false); spawnCd = Math.max(30, 74 - state.selectedLvl * 2.5); }
+      if (spawnCd <= 0 && enemies.length < (state.eco ? 5 : 7)) { spawnEnemy(false); spawnCd = Math.max(30, 74 - state.selectedLvl * 2.5); }
       if (state.selectedLvl % 3 === 0 && !boss && player.x >= levelLen * 0.72) spawnEnemy(true);
 
       for (const e of enemies) {
@@ -1145,7 +1224,7 @@
         if (e.atkCd > 0) e.atkCd -= dt;
         const hitR = e.type === 'dragon' ? 1.85 : e.type === 'dau' ? 1.15 : 0.85;
         if (Math.abs(dx) < hitR && Math.abs(dz) < 0.95 && player.y < 0.85 && e.atkCd <= 0 && player.invuln <= 0) {
-          player.hp -= e.dmg; e.atkCd = 0.85; player.invuln = 0.45; shake = 8; SFX.hurt();
+          player.hp -= e.dmg; e.atkCd = 0.85; player.invuln = 0.45; shake = 8; SFX.hurt(); buzz(40);
           spawnFx3D(player.x, 1.2, player.z, '#e11d48', 10);
           if (player.hp <= 0) { updateHud(); finish(false); return; }
         }
@@ -1156,7 +1235,7 @@
       pickups.forEach(p => {
         p.life--;
         if (Math.hypot(p.x - player.x, p.z - player.z) < 1.1) {
-          player.hp = Math.min(player.maxHp, player.hp + 40); p.life = 0; SFX.win();
+          player.hp = Math.min(player.maxHp, player.hp + 40); p.life = 0; SFX.win(); buzz(20);
           texts.push({ x: player.x, y: 2.6, z: player.z, t: '+40 HP', color: '#4ade80', big: true, life: 1 });
         }
       });
@@ -1177,87 +1256,93 @@
     }
 
     // =========================================================================
-    //  DRAW SKY, 3D TERRAIN, 3D ENTITIES & FX
+    //  ATMOSPHERIC SKY, CLOUDS, SHADED MOUNTAINS & ORGANIC ROAD
     // =========================================================================
-    function drawSkyAndWeather() {
-      const grad = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+    function drawSkyAndAtmosphere() {
+      const grad = ctx.createLinearGradient(0, 0, 0, H * 0.58);
       grad.addColorStop(0, curMap.skyT); grad.addColorStop(0.55, curMap.skyM); grad.addColorStop(1, curMap.skyB);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-      // Fill lower half with deep turf fallback
-      ctx.fillStyle = curMap.turf; ctx.fillRect(0, H * 0.54, W, H * 0.46);
+      ctx.fillStyle = curMap.turf; ctx.fillRect(0, H * 0.52, W, H * 0.48);
 
       if (curMap.weather === 'stars') {
         ctx.fillStyle = '#fff';
         STARS.forEach(s => {
-          ctx.globalAlpha = 0.35 + 0.55 * Math.sin(time * 2.2 + s.x * 22);
+          ctx.globalAlpha = 0.32 + 0.55 * Math.sin(time * 2.1 + s.x * 22);
           ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
         });
         ctx.globalAlpha = 1;
       }
-      // Sun / Moon halo
-      const sx = W * 0.72, sy = H * 0.22;
-      const halo = ctx.createRadialGradient(sx, sy, 12, sx, sy, 92);
-      halo.addColorStop(0, curMap.sun); halo.addColorStop(0.35, curMap.sun + '88'); halo.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, 92, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = curMap.sun; ctx.beginPath(); ctx.arc(sx, sy, 28, 0, Math.PI * 2); ctx.fill();
+
+      // Soft sun / moon with volumetric glow
+      const sx = W * 0.72, sy = H * 0.21;
+      const halo = ctx.createRadialGradient(sx, sy, 10, sx, sy, 115);
+      halo.addColorStop(0, curMap.sun); halo.addColorStop(0.28, curMap.sun + 'aa'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, 115, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = curMap.sun; ctx.beginPath(); ctx.arc(sx, sy, 26, 0, Math.PI * 2); ctx.fill();
+
+      // Drifting volumetric clouds
+      if (!state.eco) {
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        CLOUDS.forEach((c, i) => {
+          const cx = ((c.x * (W + 160) - time * (6 + i * 1.4)) % (W + 160) + (W + 160)) % (W + 160) - 80;
+          const cy = c.y * H;
+          ctx.beginPath(); ctx.ellipse(cx, cy, c.w, 16, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(cx + c.w * 0.35, cy - 8, c.w * 0.55, 13, 0, 0, Math.PI * 2); ctx.fill();
+        });
+      }
     }
 
     function drawRoad3D(centerX) {
-      // Layered 3D mountain silhouettes blended toward horizon
+      // Shaded dual-facet mountains (sunlit left ridge + shaded cool right ridge!)
       const drawRange = (distZ, col, hBase, step) => {
         for (let i = -3; i <= 5; i++) {
           const mx = Math.floor((centerX + i * step) / step) * step;
-          const pk = hBase * (0.72 + 0.36 * Math.sin(mx * 0.47));
-          const p0 = project(mx - step * 0.9, -0.3, distZ);
+          const pk = hBase * (0.72 + 0.38 * Math.sin(mx * 0.47));
+          const p0 = project(mx - step * 0.92, -0.3, distZ);
           const p1 = project(mx, pk, distZ);
-          const p2 = project(mx + step * 0.9, -0.3, distZ);
-          if (p0 && p1 && p2) {
-            tris.push({ pts: [p0, p1, p2], z: p0[2] + 8, fill: col, stroke: null, alpha: 1 });
+          const pM = project(mx + step * 0.08, -0.3, distZ);
+          const p2 = project(mx + step * 0.92, -0.3, distZ);
+          if (p0 && p1 && pM && p2) {
+            tris.push({ pts: [p0, p1, pM], z: p0[2] + 9, fill: shadeFace(col, 1.05, 0, 0.25, 0, 0.1), alpha: 1 });
+            tris.push({ pts: [pM, p1, p2], z: p0[2] + 9, fill: shadeFace(col, 0.65, 0, 0.35, 0, 0.22), alpha: 1 });
           }
         }
       };
-      drawRange(-18, curMap.mtn1, 6.8, 6.5);
-      drawRange(-11, curMap.mtn2, 3.8, 5.2);
+      drawRange(-18, curMap.mtn1, 7.2, 6.5);
+      drawRange(-11, curMap.mtn2, 4.1, 5.2);
 
-      // Seamless tiled 3D steppe road
+      // Smooth organic perspective steppe road with wheel-rut tracks
       const tileW = 2.8, startX = Math.floor((centerX - 18) / tileW) * tileW;
       for (let tx = startX; tx < centerX + 20; tx += tileW) {
         const idx = Math.round(tx / tileW);
         const rCol = idx % 2 === 0 ? curMap.road : curMap.road2;
-        const p1 = project(tx - 0.03, 0, -3.5), p2 = project(tx + tileW + 0.03, 0, -3.5);
-        const p3 = project(tx + tileW + 0.03, 0, 3.5), p4 = project(tx - 0.03, 0, 3.5);
+        const p1 = project(tx - 0.04, 0, -3.5), p2 = project(tx + tileW + 0.04, 0, -3.5);
+        const p3 = project(tx + tileW + 0.04, 0, 3.5), p4 = project(tx - 0.04, 0, 3.5);
         if (p1 && p2 && p3 && p4) {
-          tris.push({ pts: [p1, p2, p3, p4], z: 100, fill: rCol, stroke: null, alpha: 1 });
+          tris.push({ pts: [p1, p2, p3, p4], z: 100, fill: rCol, alpha: 1 });
         }
-        // Subtle steppe stone paver along center
-        if (idx % 2 === 0) {
-          const s1 = project(tx + 0.5, 0.01, -0.32), s2 = project(tx + 1.9, 0.01, -0.32);
-          const s3 = project(tx + 1.9, 0.01, 0.32), s4 = project(tx + 0.5, 0.01, 0.32);
-          if (s1 && s2 && s3 && s4) {
-            tris.push({ pts: [s1, s2, s3, s4], z: 98, fill: 'rgba(255,245,220,0.12)', stroke: null, alpha: 1 });
-          }
-        }
-        // Far turf band
-        const f1 = project(tx - 0.03, 0, -11), f2 = project(tx + tileW + 0.03, 0, -11);
-        if (f1 && f2 && p1 && p2) {
-          tris.push({ pts: [f1, f2, p2, p1], z: 105, fill: curMap.turf, stroke: null, alpha: 1 });
-        }
-        // Foreground border
-        const b1 = project(tx - 0.03, 0, 8.5), b2 = project(tx + tileW + 0.03, 0, 8.5);
-        if (b1 && b2 && p3 && p4) {
-          tris.push({ pts: [p4, p3, b2, b1], z: 95, fill: curMap.turf, stroke: null, alpha: 1 });
-        }
+        // Dark worn wheel-rut tracks
+        [-1.35, 1.35].forEach(rz => {
+          const r1 = project(tx - 0.04, 0.01, rz - 0.25), r2 = project(tx + tileW + 0.04, 0.01, rz - 0.25);
+          const r3 = project(tx + tileW + 0.04, 0.01, rz + 0.25), r4 = project(tx - 0.04, 0.01, rz + 0.25);
+          if (r1 && r2 && r3 && r4) tris.push({ pts: [r1, r2, r3, r4], z: 99, fill: curMap.rut, alpha: 0.45 });
+        });
+        // Far turf & foreground border
+        const f1 = project(tx - 0.04, 0, -11.5), f2 = project(tx + tileW + 0.04, 0, -11.5);
+        if (f1 && f2 && p1 && p2) tris.push({ pts: [f1, f2, p2, p1], z: 106, fill: curMap.turf, alpha: 1 });
+        const b1 = project(tx - 0.04, 0, 9.0), b2 = project(tx + tileW + 0.04, 0, 9.0);
+        if (b1 && b2 && p3 && p4) tris.push({ pts: [p4, p3, b2, b1], z: 95, fill: curMap.turf, alpha: 1 });
       }
     }
 
     function drawWeatherOverlay() {
       const w = curMap.weather;
-      if (w === 'stars') return;
+      if (w === 'stars' || state.eco) return;
       ctx.fillStyle = w === 'snow' ? '#ffffff' : w === 'ember' ? '#fb923c' : '#fde68a';
-      WEATHER.forEach((p, i) => {
+      WEATHER.forEach(p => {
         const x = ((p.x * W - time * (w === 'sand' ? 140 : 28) * p.s) % W + W) % W;
         const y = ((p.y * H + time * (w === 'ember' ? -55 : w === 'snow' ? 48 : 8) * p.s) % H + H) % H;
-        ctx.globalAlpha = w === 'snow' ? 0.72 : 0.48;
+        ctx.globalAlpha = w === 'snow' ? 0.72 : 0.44;
         ctx.beginPath(); ctx.arc(x, y, w === 'snow' ? 2.4 : 1.7, 0, Math.PI * 2); ctx.fill();
       });
       ctx.globalAlpha = 1;
@@ -1266,82 +1351,73 @@
     function draw() {
       tris.length = 0;
       const isMenu = state.screen === 'menu';
+      const isLand = W > H * 1.15;
       const shX = shake > 0 ? (Math.random() - 0.5) * shake * 0.03 : 0;
       const shY = shake > 0 ? (Math.random() - 0.5) * shake * 0.03 : 0;
 
       if (isMenu) {
-        // LIVE 3D Battletoads Hero Select Turntable!
-        cam.x = 0; cam.y = 2.05; cam.z = 7.2; cam.tx = 0; cam.ty = 0.85; cam.tz = 0;
-        cam.fov = Math.min(W * 1.18, H * 0.72);
+        // Aspect-aware camera so hero is big & framed cleanly on BOTH portrait & landscape phones!
+        cam.x = isLand ? 1.15 : 0;
+        cam.y = isLand ? 2.1 : 2.0; cam.z = isLand ? 6.8 : 7.0;
+        cam.tx = isLand ? 1.15 : 0; cam.ty = isLand ? 1.25 : 0.72; cam.tz = 0;
+        cam.fov = Math.min(W * (isLand ? 0.80 : 1.24), H * (isLand ? 1.05 : 0.76));
         updateCamMat();
-        drawSkyAndWeather();
+        drawSkyAndAtmosphere();
         drawRoad3D(0);
-        // Background 3D landmarks framing the hero podium
-        buildLandmark3D(curMap.prop, -4.6, -5.8, 0);
-        buildLandmark3D(curMap.prop,  4.8, -6.2, 1);
+        buildLandmark3D(curMap.prop, -4.6, -5.8);
+        buildLandmark3D(curMap.prop,  4.8, -6.2);
 
-        // Glowing carved 3D Pedestal for selected hero
-        emitMesh(GEO.belt, M4.mul(M4.tr(0, 0.14, 0), M4.sc(3.8, 2.2, 3.8)), '#78350f', { spec: 0.4, stroke: false });
-        emitMesh(GEO.belt, M4.mul(M4.tr(0, 0.32, 0), M4.sc(3.25, 0.7, 3.25)), '#fbbf24', { spec: 0.9, emissive: 0.25, stroke: false });
+        // Glowing multi-tiered Kazakh golden pedestal
+        emitMesh(GEO.belt, M4.mul(M4.tr(0, 0.14, 0), M4.sc(3.8, 2.2, 3.8)), '#5c2d16', { spec: 0.4 });
+        emitMesh(GEO.belt, M4.mul(M4.tr(0, 0.31, 0), M4.sc(3.25, 0.65, 3.25)), '#f5d061', { spec: 0.95, emissive: 0.22 });
 
-        // Center spinning 3D batyr
-        buildBatyr3D(curHero(), 0, 0.36, 0.2, menuSpin, { time, scale: 1.12, menu: true });
-        // Left & right neighboring 3D batyrs (Battletoads carousel!)
+        buildBatyr3D(curHero(), 0, 0.35, 0.2, menuSpin, { time, scale: 1.14, menu: true });
         const prevH = HEROES[(heroIdx - 1 + HEROES.length) % HEROES.length];
         const nextH = HEROES[(heroIdx + 1) % HEROES.length];
-        buildBatyr3D(prevH, -2.55, 0.0, -1.65, -menuSpin * 0.5 + 0.5, { time, scale: 0.8, menu: true });
-        buildBatyr3D(nextH,  2.55, 0.0, -1.65, -menuSpin * 0.5 - 0.5, { time, scale: 0.8, menu: true });
+        buildBatyr3D(prevH, -2.55, 0.0, -1.65, -menuSpin * 0.45 + 0.5, { time, scale: 0.80, menu: true });
+        buildBatyr3D(nextH,  2.55, 0.0, -1.65, -menuSpin * 0.45 - 0.5, { time, scale: 0.80, menu: true });
       } else {
-        // Active 3D Battle Camera
-        cam.x = worldCamX + shX; cam.y = 3.55 + shY; cam.z = 8.4;
+        // Aspect-aware 3D battle camera
+        cam.x = worldCamX + shX; cam.y = 3.55 + shY; cam.z = isLand ? 7.8 : 8.5;
         cam.tx = worldCamX; cam.ty = 0.85; cam.tz = -0.25;
-        cam.fov = Math.min(W * 1.15, H * 0.82);
+        cam.fov = Math.min(W * (isLand ? 0.72 : 1.18), H * (isLand ? 1.05 : 0.82));
         updateCamMat();
-        drawSkyAndWeather();
+        drawSkyAndAtmosphere();
         drawRoad3D(worldCamX);
 
-        // Scrolling 3D Landmarks for this level
-        const lmStep = 7.5, startL = Math.floor((worldCamX - 16) / lmStep) * lmStep;
+        const lmStep = 7.8, startL = Math.floor((worldCamX - 16) / lmStep) * lmStep;
         for (let lx = startL; lx < worldCamX + 18; lx += lmStep) {
-          buildLandmark3D(curMap.prop, lx, -5.8, Math.round(lx / lmStep));
+          buildLandmark3D(curMap.prop, lx, -5.8);
         }
-
-        // 3D Golden Finish Gate at end of level
         if (Math.abs(levelLen - worldCamX) < 18) buildFinishGate3D(levelLen, time);
 
-        // 3D Pickups (spinning golden health meat/medallion)
         pickups.forEach(p => {
-          const pm = M4.mul(M4.tr(p.x, 0.55 + Math.sin(time * 5) * 0.14, p.z), M4.ry(time * 3));
-          emitMesh(GEO.orb, pm, '#4ade80', { emissive: 0.65, spec: 0.9, stroke: false });
+          emitMesh(GEO.orb, M4.mul(M4.tr(p.x, 0.55 + Math.sin(time * 5) * 0.14, p.z), M4.ry(time * 3)), '#4ade80', { emissive: 0.72, spec: 0.95 });
         });
-
-        // 3D Batyr
         if (player) {
           const blink = player.invuln > 0 && Math.floor(time * 24) % 2 === 0;
-          const yaw = player.face >= 0 ? Math.PI / 2 : -Math.PI / 2;
-          buildBatyr3D(curHero(), player.x, player.y, player.z, yaw, {
+          buildBatyr3D(curHero(), player.x, player.y, player.z, player.face >= 0 ? Math.PI / 2 : -Math.PI / 2, {
             walk: player.walk, moving: player.moving, swing: player.swing,
             combo: player.combo, flash: blink ? 1 : 0, time, scale: 1.0
           });
         }
-
-        // 3D Enemies
         enemies.forEach(e => buildEnemy3D(e, time));
-
-        // 3D Arrows
         arrows.forEach(a => {
-          const am = M4.mul(M4.tr(a.x, a.y, a.z), M4.rz(a.vx >= 0 ? -Math.PI / 2 : Math.PI / 2));
-          emitMesh(GEO.spearTip, am, '#fde047', { emissive: 0.85, stroke: false });
+          emitMesh(GEO.spearTip, M4.mul(M4.tr(a.x, a.y, a.z), M4.rz(a.vx >= 0 ? -Math.PI / 2 : Math.PI / 2)), '#fde047', { emissive: 0.9 });
         });
       }
 
-      // Painter's depth sort (far -> near)
+      // Painter's depth sort & soft radial ground contact shadows!
       tris.sort((a, b) => b.z - a.z);
       for (let i = 0; i < tris.length; i++) {
         const t = tris[i];
         if (t.shadow) {
-          ctx.fillStyle = 'rgba(0,0,0,0.4)';
-          ctx.beginPath(); ctx.ellipse(t.x, t.y, t.rx, t.ry, 0, 0, Math.PI * 2); ctx.fill();
+          const sg = ctx.createRadialGradient(t.x, t.y, t.rx * 0.1, t.x, t.y, t.rx);
+          sg.addColorStop(0, 'rgba(0,0,0,0.48)');
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.save(); ctx.translate(t.x, t.y); ctx.scale(1, t.ry / (t.rx || 1));
+          ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, t.rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
           continue;
         }
         ctx.globalAlpha = t.alpha;
@@ -1349,15 +1425,13 @@
         ctx.beginPath(); ctx.moveTo(t.pts[0][0], t.pts[0][1]);
         for (let k = 1; k < t.pts.length; k++) ctx.lineTo(t.pts[k][0], t.pts[k][1]);
         ctx.closePath(); ctx.fill();
-        if (t.stroke) { ctx.strokeStyle = t.stroke; ctx.lineWidth = 0.85; ctx.stroke(); }
       }
       ctx.globalAlpha = 1;
 
-      // 3D-projected Slash Arcs, Enemy HP Bars, Particles, Damage Numbers
       if (!isMenu) {
         enemies.forEach(e => {
           if (e.hp < e.maxHp && e.type !== 'dragon') {
-            const p = project(e.x, e.type === 'dau' ? 3.1 : 2.2, e.z);
+            const p = project(e.x, e.type === 'dau' ? 3.2 : 2.25, e.z);
             if (p) {
               ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(p[0] - 18, p[1], 36, 5);
               ctx.fillStyle = '#ef4444'; ctx.fillRect(p[0] - 18, p[1], 36 * Math.max(0, e.hp / e.maxHp), 5);
@@ -1365,16 +1439,13 @@
           }
         });
         slashes.forEach(s => {
-          const p = project(s.x, s.y, s.z);
-          if (!p) return;
+          const p = project(s.x, s.y, s.z); if (!p) return;
           const sr = (s.r * cam.fov) / p[2];
           ctx.save(); ctx.translate(p[0], p[1]); ctx.globalAlpha = Math.max(0, s.life);
-          ctx.strokeStyle = s.color; ctx.lineWidth = s.fin ? 12 : 6;
-          if (s.ring) {
-            ctx.beginPath(); ctx.ellipse(0, 0, sr * (1.15 - s.life * 0.45), sr * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
-          } else {
-            ctx.scale(s.face, 1); ctx.beginPath(); ctx.arc(0, 0, sr * 0.6, -1.0, 1.0); ctx.stroke();
-          }
+          ctx.strokeStyle = s.color; ctx.lineWidth = s.fin ? 13 : 7;
+          ctx.lineCap = 'round';
+          if (s.ring) { ctx.beginPath(); ctx.ellipse(0, 0, sr * (1.15 - s.life * 0.45), sr * 0.36, 0, 0, Math.PI * 2); ctx.stroke(); }
+          else { ctx.scale(s.face, 1); ctx.beginPath(); ctx.arc(0, 0, sr * 0.62, -1.0, 1.0); ctx.stroke(); }
           ctx.restore();
         });
         particles.forEach(pt => {
@@ -1387,37 +1458,35 @@
           const p = project(tx.x, tx.y, tx.z); if (!p) return;
           ctx.globalAlpha = Math.max(0, tx.life);
           ctx.font = tx.big ? '900 20px sans-serif' : '800 14px sans-serif';
-          ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 4; ctx.strokeText(tx.t, p[0], p[1]);
+          ctx.strokeStyle = 'rgba(0,0,0,0.88)'; ctx.lineWidth = 4; ctx.strokeText(tx.t, p[0], p[1]);
           ctx.fillStyle = tx.color; ctx.fillText(tx.t, p[0], p[1]);
         });
         ctx.globalAlpha = 1;
       }
-
       drawWeatherOverlay();
     }
 
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
-      update(dt);
-      draw();
+      update(dt); draw();
       requestAnimationFrame(loop);
     }
 
     // =========================================================================
-    //  CONTROLS & EVENTS
+    //  EVENTS & TOUCH CONTROLS
     // =========================================================================
-    document.getElementById('carPrev').onclick = () => { SFX.ui(); heroIdx = (heroIdx - 1 + HEROES.length) % HEROES.length; persist(); updateHeroCard(); };
-    document.getElementById('carNext').onclick = () => { SFX.ui(); heroIdx = (heroIdx + 1) % HEROES.length; persist(); updateHeroCard(); };
+    document.getElementById('carPrev').onclick = () => { SFX.ui(); buzz(12); heroIdx = (heroIdx - 1 + HEROES.length) % HEROES.length; persist(); updateHeroCard(); };
+    document.getElementById('carNext').onclick = () => { SFX.ui(); buzz(12); heroIdx = (heroIdx + 1) % HEROES.length; persist(); updateHeroCard(); };
     document.getElementById('langBtn').onclick = () => { SFX.ui(); langIdx = (langIdx + 1) % LANGS.length; applyLang(); };
     document.getElementById('sndBtn').onclick = () => { SFX.on = !SFX.on; document.getElementById('sndBtn').textContent = SFX.on ? '🔊' : '🔇'; };
+    document.getElementById('gfxBtn').onclick = () => { state.eco = !state.eco; persist(); resize(); document.getElementById('gfxBtn').textContent = state.eco ? 'ECO' : 'HI'; };
     document.getElementById('playBtn').onclick = () => startLevel(state.selectedLvl);
     document.getElementById('toMenuBtn').onclick = backToMenu;
-    document.getElementById('freeCoinBtn').onclick = () => { state.coins += 150; persist(); SFX.win(); updateHeroCard(); };
+    document.getElementById('freeCoinBtn').onclick = () => { state.coins += 150; persist(); SFX.win(); buzz(20); updateHeroCard(); };
     document.getElementById('atkBtn').addEventListener('pointerdown', e => { e.preventDefault(); attack(); });
     document.getElementById('jmpBtn').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
     document.getElementById('ultBtn').addEventListener('pointerdown', e => { e.preventDefault(); useUlt(); });
 
-    // Drag canvas in Menu to spin 3D batyr freely!
     cv.addEventListener('pointerdown', e => { if (state.screen === 'menu') { menuDrag = true; menuLastX = e.clientX; } });
     window.addEventListener('pointermove', e => { if (menuDrag && state.screen === 'menu') { menuSpin += (e.clientX - menuLastX) * 0.015; menuLastX = e.clientX; } });
     window.addEventListener('pointerup', () => { menuDrag = false; });
@@ -1432,9 +1501,8 @@
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-    // Virtual analog joystick (multi-touch safe)
     (() => {
-      const base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob'), MAX = 42;
+      const base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob'), MAX = 44;
       const move = e => {
         const r = base.getBoundingClientRect();
         let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
