@@ -1,14 +1,22 @@
 // =============================================================================
-//  ДАЛА БАТЫРЛАРЫ 3D — Main Three.js PBR Engine, Living Arenas & Combat Loop
+//  ДАЛА БАТЫРЛАРЫ 3D — Real CC0 GLB Action RPG Engine
+//  Three.js r147 + GLTFLoader + SkeletonUtils + AnimationMixer + Cinematic Cam
 // =============================================================================
 (() => {
-  const { I18N, HEROES, ARENAS } = window.DALA_DATA;
+  const { I18N, HEROES, ENEMIES, ARENAS } = window.DALA_DATA;
   const SFX = window.DALA_AUDIO;
-  const TEX = window.DALA_TEX;
-  const MOD = window.DALA_MODELS;
+  const AST = window.DALA_ASSETS;
 
   const LANGS = ['ru', 'kz', 'en'];
-  const GFX_PRESETS = ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'];
+  const ENEMY_MAP = Object.fromEntries(ENEMIES.map(e => [e.id, e]));
+  const TEX_MAP = {
+    road:   'assets/textures/ground_steppe_road.png',
+    grass:  'assets/textures/ground_steppe_grass.png',
+    sand:   'assets/textures/ground_desert_sand.png',
+    snow:   'assets/textures/ground_snow.png',
+    autumn: 'assets/textures/ground_autumn.png',
+    stone:  'assets/textures/ground_stone.png'
+  };
 
   // Safe persistence
   let save = {};
@@ -30,7 +38,7 @@
     xp: save.xp || 0,
     heroUp: save.heroUp || {},
     gfx: save.gfx || autoGfx(),
-    screen: 'menu',
+    screen: 'loading',
     lastReward: 0,
     lastXp: 0,
     zoomClose: false
@@ -67,9 +75,7 @@
     showRewarded(placement, onOk) {
       if (window.AndroidAds && typeof window.AndroidAds.showRewarded === 'function') {
         pendingRew = onOk; SFX.pause(); window.AndroidAds.showRewarded(placement);
-      } else {
-        onOk?.();
-      }
+      } else onOk?.();
     },
     maybeInterstitial(screen, onDone) {
       if (window.AndroidAds && typeof window.AndroidAds.maybeShowInterstitial === 'function') {
@@ -81,420 +87,410 @@
   };
 
   // ===========================================================================
-  //  THREE.JS RENDERER, SCENE, CAMERA & GRAPHICS PRESETS
+  //  THREE.JS RENDERER, LIGHTING & ADAPTIVE QUALITY
   // ===========================================================================
   const canvas = document.getElementById('cv');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
-  if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMappingExposure = 0.95;
+  renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.2, 220);
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.2, 240);
 
-  // Lighting rig
-  const hemiLight = new THREE.HemisphereLight(0x89b8ff, 0x5c4624, 0.85);
+  const hemiLight = new THREE.HemisphereLight(0x9ec5ff, 0x5d4a2f, 0.9);
   scene.add(hemiLight);
-  const sunLight = new THREE.DirectionalLight(0xfff3c4, 1.85);
-  sunLight.position.set(14, 22, 16);
+  const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.8);
+  sunLight.position.set(16, 24, 18);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
-  sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 70;
-  const sCam = 18;
-  sunLight.shadow.camera.left = -sCam; sunLight.shadow.camera.right = sCam;
-  sunLight.shadow.camera.top = sCam; sunLight.shadow.camera.bottom = -sCam;
+  sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 85;
+  const sc = 22;
+  sunLight.shadow.camera.left = -sc; sunLight.shadow.camera.right = sc;
+  sunLight.shadow.camera.top = sc; sunLight.shadow.camera.bottom = -sc;
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight); scene.add(sunLight.target);
-  const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.72);
-  rimLight.position.set(-14, 10, -16);
+  const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.7);
+  rimLight.position.set(-14, 11, -18);
   scene.add(rimLight);
 
   function applyGfxPreset() {
     const p = state.gfx;
-    const dprMax = p === 'ULTRA' ? 2.0 : p === 'HIGH' ? 1.65 : p === 'MEDIUM' ? 1.25 : 0.9;
+    const dprMax = p === 'ULTRA' ? 2.0 : p === 'HIGH' ? 1.6 : p === 'MEDIUM' ? 1.25 : 0.95;
     renderer.setPixelRatio(Math.min(dprMax, window.devicePixelRatio || 1));
     renderer.shadowMap.enabled = p !== 'LOW';
     sunLight.castShadow = p !== 'LOW';
-    if (p === 'ULTRA') { sunLight.shadow.mapSize.set(2048, 2048); }
-    else if (p === 'HIGH') { sunLight.shadow.mapSize.set(1024, 1024); }
-    else { sunLight.shadow.mapSize.set(512, 512); }
+    const sz = p === 'ULTRA' ? 2048 : p === 'HIGH' ? 1024 : 512;
+    sunLight.shadow.mapSize.set(sz, sz);
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
     resize();
-    const gEl = document.getElementById('gfxLabel');
-    if (gEl) gEl.textContent = p;
   }
 
   function resize() {
     const w = Math.max(300, window.innerWidth), h = Math.max(320, window.innerHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w < h ? 54 : 44;
+    camera.fov = w < h ? 52 : 42;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 160));
   applyGfxPreset();
 
-  // Dynamic sky dome gradient mesh
-  let skyMesh = null;
+  const worldGrp = new THREE.Group(); scene.add(worldGrp);
+  const entityGrp = new THREE.Group(); scene.add(entityGrp);
+  const vfxGrp = new THREE.Group(); scene.add(vfxGrp);
+  const menuGrp = new THREE.Group(); scene.add(menuGrp);
+
+  const softGlowTex = AST.loadTex('assets/particles/soft_glow.png', 1, 1);
+  softGlowTex.wrapS = softGlowTex.wrapT = THREE.ClampToEdgeWrapping;
+
+  let sceneToken = 0, menuToken = 0;
+  let skyMesh = null, animWater = null, weatherPts = null;
+  let animAnimals = [], animTorches = [], animTrees = [], animClouds = [];
+
+  function clearGroup(g) {
+    while (g.children.length) {
+      const ch = g.children[0];
+      g.remove(ch);
+      // Do NOT dispose shared cached GLTF geometries/textures; only dispose standalone scene planes/rings
+      if (ch.userData && ch.userData.disposable) {
+        ch.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (Array.isArray(o.material)) o.material.forEach(m => m.dispose()); else o.material.dispose(); } });
+      }
+    }
+  }
+
   function buildSkyDome(a) {
     if (skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.dispose(); }
     const c = document.createElement('canvas'); c.width = 4; c.height = 256;
     const ctx = c.getContext('2d');
     const g = ctx.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0.0, '#' + a.skyT.toString(16).padStart(6, '0'));
-    g.addColorStop(0.45, '#' + a.skyM.toString(16).padStart(6, '0'));
-    g.addColorStop(0.62, '#' + a.skyB.toString(16).padStart(6, '0'));
+    g.addColorStop(0.46, '#' + a.skyM.toString(16).padStart(6, '0'));
+    g.addColorStop(0.64, '#' + a.skyB.toString(16).padStart(6, '0'));
     g.addColorStop(1.0, '#' + a.fog.toString(16).padStart(6, '0'));
     ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 256);
     const tex = new THREE.CanvasTexture(c);
-    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.encoding = THREE.sRGBEncoding;
     skyMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(120, 20, 14),
+      new THREE.SphereGeometry(140, 20, 14),
       new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
     );
     scene.add(skyMesh);
 
-    // Sun / moon glow disc
-    if (scene.userData.sunDisc) { scene.remove(scene.userData.sunDisc); }
-    const sunDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(a.time === 'night' ? 3.2 : 4.6, 16, 12),
-      new THREE.MeshBasicMaterial({ color: a.sun, fog: false })
-    );
-    sunDisc.position.set(22, 26, -68);
-    scene.add(sunDisc);
-    scene.userData.sunDisc = sunDisc;
-
-    // Update PMREM env map so metallic armor & helmets reflect current arena sky!
     if (scene.environment) scene.environment.dispose();
-    scene.environment = TEX.buildEnvMap(renderer, a.skyT, a.skyB, a.hemiGnd);
-    scene.fog = new THREE.FogExp2(a.fog, a.time === 'fog' || a.time === 'storm' ? 0.024 : 0.0155);
-    hemiLight.color.setHex(a.hemiSky);
-    hemiLight.groundColor.setHex(a.hemiGnd);
-    hemiLight.intensity = a.time === 'night' ? 0.68 : 0.95;
+    scene.environment = AST.envMapFromSky(renderer, a.skyT, a.skyM, a.fog);
+    scene.fog = new THREE.FogExp2(a.fog, a.time === 'fog' ? 0.017 : a.time === 'night' ? 0.011 : 0.0085);
+
+    hemiLight.color.setHex(a.skyM);
+    hemiLight.groundColor.setHex(a.time === 'night' ? 0x1e293b : 0x5c462b);
+    hemiLight.intensity = a.time === 'night' ? 0.65 : 0.78;
     sunLight.color.setHex(a.sun);
-    sunLight.intensity = a.time === 'night' ? 1.15 : a.time === 'sunset' ? 1.85 : 2.1;
+    sunLight.intensity = a.time === 'night' ? 1.15 : a.time === 'sunset' ? 1.65 : 1.75;
     rimLight.color.setHex(a.time === 'sunset' ? 0xfdba74 : a.time === 'night' ? 0x60a5fa : 0xbae6fd);
   }
 
-  // World groups
-  const worldGrp = new THREE.Group(); scene.add(worldGrp);
-  const entityGrp = new THREE.Group(); scene.add(entityGrp);
-  const vfxGrp = new THREE.Group(); scene.add(vfxGrp);
-  const menuGrp = new THREE.Group(); scene.add(menuGrp);
-
-  let animFlags = [], animCampfires = [], animHorses = [], animEagles = [], animWater = null, animWaterfall = null, finishGate = null, grassMesh = null, weatherPts = null;
-  let clouds = [];
-
-  function clearGroup(g) {
-    while (g.children.length) {
-      const ch = g.children[0];
-      g.remove(ch);
-      ch.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
-      });
-    }
-  }
-
-  // Organic multi-ridge sculpted 3D mountains (zero flat triangles!)
-  function buildMountainRange(zPos, length, maxH, col, snowCap = false) {
-    const segX = 48, segZ = 6;
-    const geo = new THREE.PlaneGeometry(length, 22, segX, segZ);
-    geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const ridge = 1 - Math.min(1, Math.abs(z) / 11);
-      const n1 = Math.sin(x * 0.14) * 0.5 + 0.5;
-      const n2 = Math.sin(x * 0.37 + z * 0.4) * 0.5 + 0.5;
-      const n3 = Math.cos(x * 0.72 - z * 0.25) * 0.5 + 0.5;
-      const h = Math.max(0, ridge * ridge * maxH * (0.45 * n1 + 0.35 * n2 + 0.25 * n3));
-      pos.setY(i, h);
-    }
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.94, metalness: 0.02, flatShading: true });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(length * 0.38, -0.4, zPos);
-    worldGrp.add(mesh);
-    if (snowCap) {
-      const capGeo = geo.clone();
-      const cp = capGeo.attributes.position;
-      for (let i = 0; i < cp.count; i++) cp.setY(i, cp.getY(i) - maxH * 0.48);
-      capGeo.computeVertexNormals();
-      const cap = new THREE.Mesh(capGeo, new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85, flatShading: true }));
-      cap.position.set(length * 0.38, 0.2, zPos);
-      worldGrp.add(cap);
-    }
-  }
-
-  function buildArena(a, length = 54, isMenu = false) {
+  // Build real GLB-populated living arena with seamless painted ground (zero checkerboard!)
+  async function buildArena(a, length = 54, isMenu = false) {
+    const myTok = ++sceneToken;
     clearGroup(worldGrp);
-    animFlags = []; animCampfires = []; animHorses = []; animEagles = []; animWater = null; animWaterfall = null; finishGate = null; grassMesh = null; weatherPts = null; clouds = [];
-
+    animAnimals = []; animTorches = []; animTrees = []; animClouds = []; animWater = null; weatherPts = null;
     buildSkyDome(a);
-    const totalLen = isMenu ? 60 : length + 44;
+
+    const totalLen = isMenu ? 68 : length + 46;
     const centerX = isMenu ? 0 : length * 0.45;
 
-    // Ground road (blended PBR texture + bump)
-    const roadTex = TEX.getGround(a.road);
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(totalLen, 7.6),
-      new THREE.MeshStandardMaterial({ map: roadTex.map, bumpMap: roadTex.bumpMap, bumpScale: 0.09, roughness: 0.92 })
-    );
+    // Hand-painted seamless ground road
+    const roadTex = AST.loadTex(TEX_MAP[a.road], Math.round(totalLen / 5.5), 2);
+    const roadGeo = new THREE.PlaneGeometry(totalLen, 7.6);
+    const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.94, metalness: 0.02 }));
     road.rotation.x = -Math.PI / 2; road.position.set(centerX, 0, 0); road.receiveShadow = true;
+    road.userData.disposable = true;
     worldGrp.add(road);
 
-    // Surrounding steppe terrain
-    const turfTex = TEX.getGround(a.turf);
+    // Undulating surrounding steppe terrain with hand-painted turf/sand/snow texture
+    const turfTex = AST.loadTex(TEX_MAP[a.turf], Math.round(totalLen / 6.5), 6);
     [-1, 1].forEach(side => {
-      const turf = new THREE.Mesh(
-        new THREE.PlaneGeometry(totalLen, 36),
-        new THREE.MeshStandardMaterial({ map: turfTex.map, bumpMap: turfTex.bumpMap, bumpScale: 0.08, roughness: 0.95 })
-      );
-      turf.rotation.x = -Math.PI / 2;
-      turf.position.set(centerX, -0.02, side * 21.6);
+      const geo = new THREE.PlaneGeometry(totalLen, 42, 48, 8);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i), pz = pos.getZ(i);
+        const edge = Math.max(0, (side * pz + 18) / 38);
+        const wave = (Math.sin(px * 0.12) * 0.45 + Math.cos(pz * 0.25 + px * 0.08) * 0.35) * edge;
+        pos.setY(i, Math.max(-0.08, wave));
+      }
+      geo.computeVertexNormals();
+      const turf = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.96, metalness: 0.0 }));
+      turf.position.set(centerX, -0.02, side * 24.4);
       turf.receiveShadow = true;
+      turf.userData.disposable = true;
       worldGrp.add(turf);
     });
 
-    // Organic sculpted mountains (2 layered ridges)
-    buildMountainRange(-28, totalLen + 30, a.mtnH, a.mtnCol, a.mtnH > 10 || a.time === 'snow');
-    buildMountainRange(-18, totalLen + 20, a.mtnH * 0.58, a.mtnCol, a.time === 'snow');
-
-    // Animated lake / river water strip
+    // Optional glistening water strip on river/lake arenas
     if (a.water) {
-      const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.85, clearcoat: 0.8 });
-      animWater = new THREE.Mesh(new THREE.PlaneGeometry(totalLen, 6.2), waterMat);
-      animWater.rotation.x = -Math.PI / 2; animWater.position.set(centerX, 0.05, -7.8);
+      const wMat = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.82, clearcoat: 0.85 });
+      animWater = new THREE.Mesh(new THREE.PlaneGeometry(totalLen, 7.5), wMat);
+      animWater.rotation.x = -Math.PI / 2; animWater.position.set(centerX, 0.06, -9.2);
+      animWater.userData.disposable = true;
       worldGrp.add(animWater);
     }
 
-    // Wooden bridge accent on river valleys
-    if (a.bridge && !isMenu) {
-      const br = new THREE.Group(); br.position.set(length * 0.45, 0.04, 0);
-      const wMat = new THREE.MeshStandardMaterial({ map: TEX.getWood('#693b1a'), roughness: 0.82 });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 7.6), wMat); deck.receiveShadow = true; br.add(deck);
-      [-3.5, 3.5].forEach(rz => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.16, 0.18), wMat); rail.position.set(0, 0.92, rz); br.add(rail);
-        [-3.0, 0, 3.0].forEach(rx => {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.0, 0.22), wMat); post.position.set(rx, 0.5, rz); br.add(post);
-        });
-      });
-      worldGrp.add(br);
-    }
-
-    // Animated Waterfall cliff on Valley of Waterfalls!
-    if (a.waterfall && !isMenu) {
-      const wf = new THREE.Mesh(
-        new THREE.PlaneGeometry(6.5, 16),
-        new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-      );
-      wf.position.set(length * 0.5, 7.5, -16.5);
-      worldGrp.add(wf);
-      animWaterfall = wf;
-    }
-
-    // GPU-Instanced slender steppe feather grass (ковыль) & spring tulips!
-    const gCount = state.gfx === 'LOW' ? 120 : state.gfx === 'MEDIUM' ? 240 : 420;
-    const bladeGeo = new THREE.ConeGeometry(0.032, 0.58, 3);
-    bladeGeo.translate(0, 0.29, 0);
-    const bladeCol = a.turf === 'snow' ? 0xdbeafe : a.turf === 'sand' ? 0xd4a359 : a.turf === 'autumn' ? 0xb45309 : 0x729132;
-    grassMesh = new THREE.InstancedMesh(bladeGeo, new THREE.MeshStandardMaterial({ color: bladeCol, roughness: 0.92 }), gCount);
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < gCount; i++) {
-      const gx = centerX + (Math.random() - 0.5) * (totalLen - 8);
-      const gz = (Math.random() > 0.5 ? 1 : -1) * (4.15 + Math.random() * 6.8);
-      dummy.position.set(gx, 0, gz);
-      dummy.scale.set(0.7 + Math.random() * 0.6, 0.55 + Math.random() * 0.9, 0.7 + Math.random() * 0.6);
-      dummy.rotation.y = Math.random() * Math.PI;
-      dummy.rotation.z = (Math.random() - 0.5) * 0.3;
-      dummy.updateMatrix();
-      grassMesh.setMatrixAt(i, dummy.matrix);
-    }
-    worldGrp.add(grassMesh);
-
-    if (a.flowers) {
-      const fGeo = new THREE.SphereGeometry(0.09, 6, 5);
-      const fInst = new THREE.InstancedMesh(fGeo, new THREE.MeshBasicMaterial({ color: 0xe11d48 }), 95);
-      for (let i = 0; i < 95; i++) {
-        dummy.position.set(centerX + (Math.random() - 0.5) * (totalLen - 10), 0.30, (Math.random() > 0.5 ? 1 : -1) * (4.25 + Math.random() * 5.2));
-        dummy.scale.set(0.8, 1.3, 0.8); dummy.updateMatrix(); fInst.setMatrixAt(i, dummy.matrix);
-      }
-      worldGrp.add(fInst);
-    }
-
-    // Populate unique living landmarks along the arena
-    const startX = isMenu ? -12 : -4;
-    const endX = isMenu ? 14 : length + 6;
-    const step = isMenu ? 7.8 : 9.2;
-    let idx = 0;
-    for (let lx = startX; lx < endX; lx += step, idx++) {
-      if (isMenu && Math.abs(lx) < 3.6) continue;
-      const pType = a.props[idx % a.props.length];
-      const pz = -7.6 - (idx % 2) * 2.2;
-      if (pType === 'yurt') {
-        const y = MOD.createYurt(idx % 3); y.position.set(lx, 0, pz); y.rotation.y = (idx % 2 === 0 ? 0.25 : -0.25); worldGrp.add(y);
-      } else if (pType === 'pine' || pType === 'snowpine' || pType === 'tree' || pType === 'autumn') {
-        const tr = MOD.createTree(pType); tr.position.set(lx, 0, pz); tr.scale.setScalar(0.95 + (idx % 3) * 0.2); worldGrp.add(tr);
-      } else if (pType === 'mazar' || pType === 'palace') {
-        const mz = MOD.createMazar(pType === 'palace'); mz.position.set(lx, 0, pz - 1.2); worldGrp.add(mz);
-      } else if (pType === 'tower') {
-        const tw = MOD.createTower(); tw.position.set(lx, 0, pz - 0.8); worldGrp.add(tw);
-      } else if (pType === 'balbal') {
-        const bb = MOD.createBalbal(); bb.position.set(lx, 0, -5.6); worldGrp.add(bb);
-      } else if (pType === 'flag') {
-        const fl = MOD.createFlag(idx % 2 === 0 ? 0x0ea5e9 : 0x991b1b); fl.position.set(lx, 0, -4.6); worldGrp.add(fl); animFlags.push(fl);
-      } else if (pType === 'campfire') {
-        const cf = MOD.createCampfire(a.time === 'night' && animCampfires.length < 3); cf.position.set(lx, 0, -4.8); worldGrp.add(cf); animCampfires.push(cf);
-      } else if (pType === 'horse') {
-        const hr = MOD.createHorse([0x6b3f1e, 0x261c17, 0xd4c3a3][idx % 3]); hr.position.set(lx, 0, -5.8); hr.rotation.y = idx % 2 === 0 ? 0.8 : -0.9; worldGrp.add(hr); animHorses.push(hr);
-      } else {
-        const rk = MOD.createRock(1.2 + (idx % 2) * 0.5, a.mtnCol); rk.position.set(lx, 0, -5.8); worldGrp.add(rk);
-      }
-    }
-
-    // Soaring golden steppe eagles (бүркіт) circling high overhead!
-    for (let i = 0; i < (isMenu ? 2 : 3); i++) {
-      const eg = MOD.createEagle();
-      eg.position.set(centerX + (i - 1) * 10, 7.5 + i * 1.4, -8 - i * 3);
-      eg.userData.phase = i * 2.1;
-      eg.userData.baseX = eg.position.x;
-      worldGrp.add(eg); animEagles.push(eg);
-    }
-
-    // Volumetric soft clouds drifting in sky
-    const cMat = new THREE.MeshBasicMaterial({ color: a.time === 'night' ? 0x334155 : 0xffffff, transparent: true, opacity: a.time === 'night' ? 0.25 : 0.65, fog: false });
-    for (let i = 0; i < 6; i++) {
-      const cg = new THREE.Group();
-      for (let k = 0; k < 3; k++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(1.6 + k * 0.35, 10, 8), cMat);
-        puff.scale.set(1.5, 0.55, 0.85); puff.position.set((k - 1) * 2.1, (k === 1 ? 0.45 : 0), 0); cg.add(puff);
-      }
-      cg.position.set(centerX + (i - 2.5) * 14, 13 + (i % 3) * 2.5, -24 - (i % 2) * 8);
-      worldGrp.add(cg); clouds.push(cg);
-    }
-
-    // Weather particles (snow / rain / dust / petals / leaves / ember / stars)
-    if (!window.__softDotTex) {
-      const dc = document.createElement('canvas'); dc.width = 32; dc.height = 32;
-      const dctx = dc.getContext('2d');
-      const dg = dctx.createRadialGradient(16, 16, 1, 16, 16, 15);
-      dg.addColorStop(0, 'rgba(255,255,255,1)');
-      dg.addColorStop(0.45, 'rgba(255,255,255,0.65)');
-      dg.addColorStop(1, 'rgba(255,255,255,0)');
-      dctx.fillStyle = dg; dctx.fillRect(0, 0, 32, 32);
-      window.__softDotTex = new THREE.CanvasTexture(dc);
-    }
-    const pCnt = state.gfx === 'LOW' ? 90 : state.gfx === 'MEDIUM' ? 180 : 280;
+    // Soft glowing circular weather particles (dust / snow / rain / ember / petals / leaves / stars)
+    const pCnt = state.gfx === 'LOW' ? 90 : state.gfx === 'MEDIUM' ? 180 : 300;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCnt * 3);
     for (let i = 0; i < pCnt; i++) {
       pPos[i * 3] = centerX + (Math.random() - 0.5) * totalLen * 0.85;
-      pPos[i * 3 + 1] = a.weather === 'stars' ? 9 + Math.random() * 18 : Math.random() * 12;
-      pPos[i * 3 + 2] = a.weather === 'stars' ? -30 - Math.random() * 25 : (Math.random() - 0.5) * 18;
+      pPos[i * 3 + 1] = a.weather === 'stars' ? 10 + Math.random() * 18 : Math.random() * 12;
+      pPos[i * 3 + 2] = a.weather === 'stars' ? -28 - Math.random() * 24 : (Math.random() - 0.5) * 18;
     }
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
     const pCol = a.weather === 'snow' || a.weather === 'stars' ? 0xffffff : a.weather === 'ember' ? 0xfb923c : a.weather === 'petals' ? 0xf9a8d4 : a.weather === 'leaves' ? 0xd97706 : a.weather === 'rain' ? 0xbae6fd : 0xfde68a;
     weatherPts = new THREE.Points(pGeo, new THREE.PointsMaterial({
-      color: pCol,
-      map: window.__softDotTex,
-      size: a.weather === 'stars' ? 0.52 : a.weather === 'snow' ? 0.30 : 0.24,
-      transparent: true,
-      opacity: a.weather === 'stars' ? 0.9 : 0.72,
-      depthWrite: false
+      color: pCol, map: softGlowTex, size: a.weather === 'stars' ? 0.55 : a.weather === 'snow' ? 0.32 : 0.24,
+      transparent: true, opacity: a.weather === 'stars' ? 0.92 : 0.72, depthWrite: false
     }));
+    weatherPts.userData.disposable = true;
     worldGrp.add(weatherPts);
 
-    if (!isMenu) {
-      finishGate = MOD.createFinishGate(length);
-      worldGrp.add(finishGate);
+    // Real GLB horizon mountains & rolling hills
+    const mtnNames = a.turf === 'snow' || a.road === 'stone'
+      ? ['mountain_A', 'mountain_B', 'mountain_C']
+      : ['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass_trees'];
+    const hillNames = ['hills_A_trees', 'hills_B_trees', 'hills_C_trees'];
+
+    const placeTasks = [];
+    for (let mx = -22; mx < totalLen - 8; mx += 11) {
+      const mName = mtnNames[Math.abs(Math.round(mx)) % mtnNames.length];
+      placeTasks.push(AST.createProp(mName, { scale: 6.2 + (Math.abs(mx) % 3) * 1.1, tint: a.time === 'night' ? 0x334155 : null }).then(m => {
+        if (myTok !== sceneToken) return;
+        m.position.set(centerX - totalLen * 0.42 + mx, -0.35, -26 - (Math.abs(mx) % 4) * 2.5);
+        m.rotation.y = (mx * 0.7) % (Math.PI * 2);
+        worldGrp.add(m);
+      }).catch(() => {}));
     }
+    for (let hx = -18; hx < totalLen - 10; hx += 9.5) {
+      const hName = hillNames[Math.abs(Math.round(hx)) % hillNames.length];
+      placeTasks.push(AST.createProp(hName, { scale: 3.8 + (Math.abs(hx) % 2) * 0.9 }).then(h => {
+        if (myTok !== sceneToken) return;
+        h.position.set(centerX - totalLen * 0.40 + hx, -0.2, -16 - (Math.abs(hx) % 3) * 1.8);
+        h.rotation.y = (hx * 0.4) % (Math.PI * 2);
+        worldGrp.add(h);
+      }).catch(() => {}));
+    }
+
+    // Real GLB midground landmarks (trees, rocks, towers, banners, barrels, crates, torches, chests)
+    const startX = isMenu ? -16 : -5;
+    const endX = isMenu ? 18 : length + 4;
+    const step = isMenu ? 5.8 : 6.4;
+    let idx = 0;
+    for (let lx = startX; lx < endX; lx += step, idx++) {
+      if (isMenu && Math.abs(lx) < 4.8) continue;
+      const pName = a.props[idx % a.props.length];
+      const isBanner = pName.startsWith('banner_');
+      const pz = (isBanner ? -7.8 : -5.6) - (idx % 3) * 1.9;
+      const isTree = pName.startsWith('trees_');
+      const isTower = pName.startsWith('tower_') || pName.startsWith('wall_');
+      const scVal = isTree ? 1.8 + (idx % 3) * 0.35 : isTower ? 1.85 : isBanner ? 0.62 : pName.startsWith('rock_') ? 2.1 + (idx % 2) * 0.7 : 1.1;
+      const tint = (a.turf === 'autumn' && isTree) ? 0xd97706 : (a.turf === 'snow' && isTree) ? 0xdbeafe : null;
+      placeTasks.push(AST.createProp(pName, { scale: scVal, tint, tintStrength: 0.42 }).then(obj => {
+        if (myTok !== sceneToken) return;
+        obj.position.set(lx, 0, pz);
+        obj.rotation.y = isBanner ? 0 : (((idx * 1.3) % Math.PI) - Math.PI / 2);
+        worldGrp.add(obj);
+        if (isTree) animTrees.push({ obj, baseZ: obj.rotation.z, phase: idx });
+        if (pName === 'torch_lit' && (a.time === 'night' || a.time === 'sunset') && animTorches.length < 4) {
+          const lt = new THREE.PointLight(0xffa94d, a.time === 'night' ? 2.8 : 1.5, 11);
+          lt.position.set(0, 1.8, 0);
+          obj.add(lt);
+          animTorches.push(lt);
+        }
+      }).catch(() => {}));
+    }
+
+    // Real GLB drifting clouds
+    for (let i = 0; i < 6; i++) {
+      const cName = i % 2 === 0 ? 'cloud_big' : 'cloud_small';
+      placeTasks.push(AST.createProp(cName, { scale: 2.6 + (i % 3) * 0.6, cast: false, receive: false, ground: false, tint: a.time === 'night' ? 0x334155 : null }).then(cl => {
+        if (myTok !== sceneToken) return;
+        cl.position.set(centerX + (i - 2.5) * 14, 12.5 + (i % 3) * 2.1, -22 - (i % 2) * 6);
+        worldGrp.add(cl);
+        animClouds.push(cl);
+      }).catch(() => {}));
+    }
+
+    // Real animated wildlife: Horse.glb grazing near steppe camp + Stork.glb soaring overhead
+    const horseCount = isMenu ? 1 : 2;
+    for (let i = 0; i < horseCount; i++) {
+      placeTasks.push(AST.createAnimal('Horse', 0.011, i === 0 ? 0x7c4a24 : 0x3f2e24).then(hr => {
+        if (myTok !== sceneToken) return;
+        hr.root.position.set(isMenu ? -3.6 : 10 + i * 22, 0, -6.2 - i * 1.4);
+        hr.root.rotation.y = i % 2 === 0 ? Math.PI * 0.48 : -Math.PI * 0.48;
+        worldGrp.add(hr.root);
+        animAnimals.push({ ...hr, kind: 'horse', phase: i * 2.2 });
+      }).catch(() => {}));
+    }
+    for (let i = 0; i < (isMenu ? 2 : 3); i++) {
+      placeTasks.push(AST.createAnimal('Stork', 0.022).then(bd => {
+        if (myTok !== sceneToken) return;
+        bd.root.position.set(centerX + (i - 1) * 10, 8.2 + i * 1.3, -10 - i * 2);
+        bd.baseX = bd.root.position.x;
+        bd.phase = i * 2.1;
+        worldGrp.add(bd.root);
+        animAnimals.push({ ...bd, kind: 'bird' });
+      }).catch(() => {}));
+    }
+
+    // Real GLB Finish Gate (twin golden towers + glowing finish portal)
+    if (!isMenu) {
+      const gateGrp = new THREE.Group();
+      gateGrp.position.set(length, 0, 0);
+      const portal = new THREE.Mesh(
+        new THREE.PlaneGeometry(6.8, 5.2),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, map: softGlowTex, transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      portal.position.set(0, 2.6, 0);
+      portal.rotation.y = Math.PI / 2;
+      portal.userData.disposable = true;
+      gateGrp.add(portal);
+      worldGrp.add(gateGrp);
+      placeTasks.push(Promise.all([
+        AST.createProp('tower_gold', { scale: 2.2 }),
+        AST.createProp('tower_gold', { scale: 2.2 })
+      ]).then(([t1, t2]) => {
+        if (myTok !== sceneToken) return;
+        t1.position.set(0, 0, -4.6); t2.position.set(0, 0, 4.6);
+        gateGrp.add(t1, t2);
+      }).catch(() => {}));
+    }
+
+    await Promise.all(placeTasks);
   }
 
   // ===========================================================================
   //  CINEMATIC 3D HERO SELECT PEDESTAL
   // ===========================================================================
-  let menuRig = null, pedestal = null, menuSpin = 0.25, menuDrag = false, menuLastX = 0, showcaseTimer = 3.5, showcaseAmt = 0;
-  function rebuildMenuHero() {
+  let menuRig = null, menuSpin = 0.25, menuDrag = false, menuLastX = 0, showcaseTimer = 3.2;
+  async function rebuildMenuHero() {
+    const myTok = ++menuToken;
     clearGroup(menuGrp);
-    const h = curHero(), lv = heroLv(h.id);
-    // Carved stone & gold pedestal with Kazakh ornament band
-    pedestal = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.82, 0.34, 24),
-      new THREE.MeshStandardMaterial({ map: TEX.getPedestal(), roughness: 0.42, metalness: 0.55 }));
-    base.position.y = 0.17; base.receiveShadow = true; base.castShadow = true;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.48, 0.08, 24),
-      new THREE.MeshStandardMaterial({ color: h.glow, metalness: 0.88, roughness: 0.18, emissive: h.glow, emissiveIntensity: 0.28 }));
-    top.position.y = 0.36; top.receiveShadow = true;
-    pedestal.add(base, top);
-    menuGrp.add(pedestal);
+    const h = curHero();
+    // Carved stone/gold ring pedestal (real GLB pillar base accent + glowing gold ring)
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.55, 1.82, 0.28, 32),
+      new THREE.MeshStandardMaterial({ map: AST.loadTex('assets/textures/ground_stone.png', 2, 1), roughness: 0.45, metalness: 0.4 })
+    );
+    base.position.y = 0.14; base.receiveShadow = true; base.castShadow = true; base.userData.disposable = true;
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(1.52, 0.06, 12, 48),
+      new THREE.MeshStandardMaterial({ color: h.glow, metalness: 0.9, roughness: 0.2, emissive: h.glow, emissiveIntensity: 0.35 })
+    );
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.29; rim.userData.disposable = true;
+    menuGrp.add(base, rim);
 
-    menuRig = MOD.createBatyrRig(h, lv);
-    menuRig.root.position.set(0, 0.40, 0);
-    menuRig.root.scale.setScalar(h.height * 1.15);
-    menuGrp.add(menuRig.root);
-    showcaseTimer = 3.0; showcaseAmt = 0;
+    const rig = await AST.createCharacter({ ...h, auraColor: h.glow });
+    if (myTok !== menuToken) return;
+    rig.root.position.set(0, 0.28, 0);
+    menuGrp.add(rig.root);
+    menuRig = rig;
+    showcaseTimer = 2.8;
   }
 
   // ===========================================================================
-  //  GAMEPLAY STATE (COMBAT, COMBO, BLOCK, DODGE, JUMP, ULT, VFX)
+  //  GAMEPLAY STATE (COMBAT, 20 ENEMY AI TYPES, VFX & CINEMATIC CAMERAS)
   // ===========================================================================
-  let player = null, enemies = [], arrows = [], particles3D = [], floatTexts = [];
-  let spawnCd = 0, levelLen = 52, time = 0, camX = 0, shake = 0, hitstop = 0;
-  let runCoins = 0, runKills = 0, maxCombo = 0, boss = null, blinkTimer = 3.2;
+  let player = null, enemies = [], projectiles = [], particles = [], floatTexts = [];
+  let spawnCd = 0, levelLen = 52, time = 0, camX = 0, camZ = 10, camY = 4, shake = 0, hitstop = 0;
+  let camMode = 'menu', camTimer = 0, critZoom = 0, victoryOrbit = 0;
+  let runCoins = 0, runKills = 0, maxCombo = 0, boss = null, bossSpawned = false;
   const joy = { active: false, id: null, x: 0, y: 0 };
   const keys = {};
 
-  function spawnSpark(x, y, z, col, count = 10, spd = 5) {
+  function spawnSpark(x, y, z, col, count = 12, spd = 5) {
     if (state.gfx === 'LOW') count = Math.ceil(count / 2);
-    const geo = new THREE.OctahedronGeometry(0.11, 0);
-    const mat = new THREE.MeshBasicMaterial({ color: col });
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softGlowTex, color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      const sz = 0.22 + Math.random() * 0.28;
+      m.scale.set(sz, sz, 1); m.position.set(x, y, z);
       vfxGrp.add(m);
-      particles3D.push({ m, vx: (Math.random() - 0.5) * spd * 1.6, vy: 1.5 + Math.random() * spd, vz: (Math.random() - 0.5) * spd, life: 0.45 + Math.random() * 0.25 });
+      particles.push({ m, vx: (Math.random() - 0.5) * spd * 1.8, vy: 1.5 + Math.random() * spd, vz: (Math.random() - 0.5) * spd, life: 0.45 + Math.random() * 0.25, maxLife: 0.65 });
     }
+  }
+
+  function spawnDust(x, z) {
+    if (state.gfx === 'LOW') return;
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTex, color: 0xe7d3b3, transparent: true, opacity: 0.45, depthWrite: false }));
+    m.scale.set(0.55, 0.55, 1); m.position.set(x, 0.16, z);
+    vfxGrp.add(m);
+    particles.push({ m, vx: (Math.random() - 0.5) * 0.8, vy: 0.7, vz: (Math.random() - 0.5) * 0.6, life: 0.42, maxLife: 0.42, grow: 1.4 });
   }
 
   function addFloatText(x, y, z, text, color = '#fde047', big = false) {
-    floatTexts.push({ x, y, z, text, color, big, life: 0.9 });
+    floatTexts.push({ x, y, z, text, color, big, life: 0.92 });
   }
 
-  function spawnEnemy(isBoss = false) {
-    const lvl = state.selectedLvl, z = (Math.random() - 0.5) * 4.4;
+  async function spawnEnemy(enemyId = null, isBoss = false) {
+    const myTok = sceneToken;
+    const a = curArena(), lvl = state.selectedLvl;
+    const id = enemyId || (isBoss ? (a.boss || 'boss_overlord') : a.enemyPool[Math.floor(Math.random() * a.enemyPool.length)]);
+    const spec = ENEMY_MAP[id] || ENEMIES[0];
+    const side = isBoss ? 11.5 : (Math.random() < 0.22 ? -9.5 : 11.5);
+    const z = isBoss ? 0 : (Math.random() - 0.5) * 4.4;
+    const mult = 1 + (lvl - 1) * 0.14;
+    const hp = Math.round(spec.hp * mult), dmg = Math.round(spec.dmg * (1 + (lvl - 1) * 0.08));
+
+    const rig = await AST.createCharacter({ ...spec, auraColor: isBoss ? 0xef4444 : spec.category === 'fantasy' ? 0xa855f7 : null });
+    if (myTok !== sceneToken || (state.screen !== 'play' && state.screen !== 'intro')) return;
+    rig.root.position.set((player?.x || 0) + side, 0, z);
+    entityGrp.add(rig.root);
+    spawnSpark(rig.root.position.x, 1.0, z, isBoss ? 0xef4444 : 0x38bdf8, isBoss ? 22 : 10, 4);
+
+    const e = {
+      spec, rig, isBoss, x: rig.root.position.x, z, face: side > 0 ? -1 : 1,
+      hp, maxHp: hp, spd: spec.spd, dmg, atkCd: 0.6, aiCd: 0, telegraph: null,
+      state: 'move', stateTimer: 0, flankSign: Math.random() < 0.5 ? 1 : -1,
+      phase: Math.random() * 6, dead: false, deathTimer: 0, flash: 0
+    };
+    enemies.push(e);
     if (isBoss) {
-      const rig = MOD.createEnemyRig('dragon');
-      rig.position.set(player.x + 12, 0, 0);
-      entityGrp.add(rig);
-      boss = { type: 'dragon', rig, x: player.x + 12, z: 0, face: -1, hp: 380 + lvl * 105, maxHp: 380 + lvl * 105, spd: 2.35, dmg: 18 + lvl * 2, atkCd: 0.6, flash: 0, phase: 0, name: lvl === 15 ? 'ҰЛЫ АЙДАҺАР' : 'АЙДАҺАР' };
-      enemies.push(boss);
+      boss = e; bossSpawned = true;
       document.getElementById('bossBar').classList.remove('hidden');
-      document.getElementById('bossName').textContent = boss.name;
-      return;
+      document.getElementById('bossName').textContent = spec.name.toUpperCase();
+      camMode = 'boss'; camTimer = 1.6;
+      addFloatText(e.x, 3.2, e.z, t('bossIncoming'), '#fca5a5', true);
     }
-    const r = Math.random(), side = Math.random() < 0.24 ? -10 : 12;
-    let type = 'zhez', hp = 44 + lvl * 11, spd = 2.65 + lvl * 0.08, dmg = 8 + lvl;
-    if (r > 0.78) { type = 'dau'; hp = 110 + lvl * 22; spd = 1.6 + lvl * 0.05; dmg = 16 + lvl; }
-    else if (r > 0.52) { type = 'albasty'; hp = 52 + lvl * 11; spd = 2.25 + lvl * 0.07; dmg = 11 + lvl; }
-    const rig = MOD.createEnemyRig(type);
-    rig.position.set(player.x + side, 0, z);
-    entityGrp.add(rig);
-    enemies.push({ type, rig, x: player.x + side, z, face: side > 0 ? -1 : 1, hp, maxHp: hp, spd, dmg, atkCd: 0.4, flash: 0, phase: Math.random() * 6 });
   }
 
   function damageEnemy(e, amt, kb, label = '') {
+    if (e.dead) return;
+    // Block AI reduces incoming frontal damage
+    if (e.state === 'block' && !label.includes(t('ultWord'))) {
+      amt = Math.max(1, Math.round(amt * 0.35));
+      label = t('blocked');
+    }
     e.hp -= amt; e.flash = 0.14;
-    e.x += (e.x >= player.x ? 1 : -1) * kb;
-    addFloatText(e.x, 2.3, e.z, label || `-${amt}`, label ? '#fde047' : '#fef08a', !!label);
-    spawnSpark(e.x, 1.25, e.z, label ? 0xfde047 : 0xfb923c, label ? 14 : 7, 5);
+    e.rig.flash(true);
+    e.x += (e.x >= player.x ? 1 : -1) * kb * (e.isBoss ? 0.25 : 1);
+    addFloatText(e.x, 2.35 * (e.spec.scale || 1), e.z, label || `-${amt}`, label ? '#fde047' : '#fef08a', !!label);
+    spawnSpark(e.x, 1.25, e.z, label ? 0xfde047 : 0xfb923c, label ? 16 : 8, 5.5);
+
     if (e.hp <= 0) {
+      e.dead = true; e.deathTimer = 0.9;
+      if (e.telegraph) { vfxGrp.remove(e.telegraph); e.telegraph = null; }
+      e.rig.anim.play(['Death_A', 'Death_B'], { once: true, clamp: true, fade: 0.1 });
       runKills++;
-      runCoins += e.type === 'dragon' ? 180 : e.type === 'dau' ? 32 : 14;
-      player.ult = Math.min(100, player.ult + (e.type === 'dragon' ? 45 : 15));
-      spawnSpark(e.x, 1.2, e.z, e.type === 'dragon' ? 0xef4444 : 0xc084fc, 18, 7);
-      entityGrp.remove(e.rig);
+      runCoins += e.spec.coin + state.selectedLvl * 2;
+      player.ult = Math.min(100, player.ult + (e.isBoss ? 48 : 16));
+      spawnSpark(e.x, 1.1, e.z, e.isBoss ? 0xfde047 : 0xc084fc, e.isBoss ? 28 : 14, 7);
+    } else if (e.state !== 'slam' && e.state !== 'block' && !e.isBoss) {
+      e.rig.anim.play(['Hit_A', 'Hit_B'], { once: true, fade: 0.08 });
+      e.stateTimer = 0.25; e.state = 'hurt';
     }
   }
 
@@ -503,122 +499,106 @@
     const h = curHero();
     player.combo = (player.combo % 3) + 1;
     if (player.combo > maxCombo) maxCombo = player.combo;
-    player.comboTimer = 0.9;
+    player.comboTimer = 0.95;
     const fin = player.combo === 3;
-    const isCrit = fin || Math.random() < 0.22;
-    player.atkCd = fin ? 0.34 : 0.19;
-    player.swing = 1.0;
+    const isCrit = fin || Math.random() < 0.24;
+    player.atkCd = fin ? 0.36 : 0.22;
     SFX.slash(fin);
+
+    // Real skeletal attack animation per weapon type & combo step!
+    if (h.weaponType === 'bow') {
+      player.rig.anim.play(['2H_Ranged_Shoot', '1H_Ranged_Shoot'], { once: true, fade: 0.08, speed: 1.4, force: true });
+      SFX.bow();
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.06, 0.85, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      arrow.rotation.z = player.face > 0 ? -Math.PI / 2 : Math.PI / 2;
+      arrow.position.set(player.x + player.face * 0.9, 1.35 + player.y, player.z);
+      vfxGrp.add(arrow);
+      projectiles.push({ m: arrow, x: arrow.position.x, z: player.z, vx: player.face * 19, dmg: Math.round(h.dmg * (isCrit ? 1.65 : 1)), crit: isCrit, enemyProj: false, life: 1.0 });
+      return;
+    } else if (h.weaponType === 'dual') {
+      player.rig.anim.play(['Dualwield_Melee_Attack_Slice', 'Dualwield_Melee_Attack_Chop'], { once: true, fade: 0.08, speed: 1.35, force: true });
+    } else if (h.weaponType === '2h') {
+      const clips = [['2H_Melee_Attack_Slice'], ['2H_Melee_Attack_Chop'], ['2H_Melee_Attack_Spin']];
+      player.rig.anim.play(clips[player.combo - 1], { once: true, fade: 0.08, speed: fin ? 1.15 : 1.35, force: true });
+    } else {
+      const clips = [['1H_Melee_Attack_Slice_Horizontal'], ['1H_Melee_Attack_Slice_Diagonal'], ['1H_Melee_Attack_Chop']];
+      player.rig.anim.play(clips[player.combo - 1], { once: true, fade: 0.08, speed: fin ? 1.2 : 1.45, force: true });
+    }
 
     const cb = document.getElementById('comboBadge');
     cb.textContent = fin ? t('smash') : `x${player.combo}`;
     cb.classList.remove('hidden');
 
-    if (h.weaponType === 'bow') {
-      SFX.bow();
-      const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 6), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-      arrow.rotation.z = Math.PI / 2;
-      arrow.position.set(player.x + player.face * 0.9, 1.4, player.z);
-      vfxGrp.add(arrow);
-      arrows.push({ m: arrow, x: arrow.position.x, z: player.z, vx: player.face * 18, dmg: Math.round(h.dmg * (isCrit ? 1.65 : 1)), crit: isCrit, life: 1.0 });
-      return;
-    }
-
-    // 3D Glowing Slash Arc
+    // Luminous additive slash trail arc
     const arc = new THREE.Mesh(
-      new THREE.RingGeometry(0.95, fin ? 1.95 : 1.45, 16, 1, -1.0, 2.0),
-      new THREE.MeshBasicMaterial({ color: fin ? 0xfde047 : h.glow, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      new THREE.RingGeometry(0.95, fin ? 2.1 : 1.55, 22, 1, -1.1, 2.2),
+      new THREE.MeshBasicMaterial({ color: fin ? 0xfde047 : h.glow, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    arc.position.set(player.x + player.face * 0.9, 1.35 + player.y, player.z);
-    arc.rotation.x = -Math.PI / 2 + 0.3;
+    arc.position.set(player.x + player.face * 0.95, 1.25 + player.y, player.z);
+    arc.rotation.x = -Math.PI / 2 + 0.25;
     arc.rotation.z = player.face > 0 ? 0 : Math.PI;
     vfxGrp.add(arc);
-    particles3D.push({ m: arc, vx: 0, vy: 0, vz: 0, life: 0.18, isArc: true });
+    particles.push({ m: arc, vx: 0, vy: 0, vz: 0, life: 0.22, maxLife: 0.22, isArc: true });
 
     let hit = false;
     for (const e of enemies) {
+      if (e.dead) continue;
       const dx = e.x - player.x, dz = Math.abs(e.z - player.z);
-      if (Math.abs(dx) <= h.range + (e.type === 'dragon' ? 1.5 : 0.6) && dz < 1.8 && dx * player.face >= -0.9) {
-        const dmg = Math.round(h.dmg * (fin ? 1.9 : isCrit ? 1.45 : 1));
-        damageEnemy(e, dmg, fin ? 1.5 : 0.55, fin ? t('smash') : isCrit ? `${t('crit')} -${dmg}` : '');
+      if (Math.abs(dx) <= h.range + (e.isBoss ? 1.4 : 0.65) && dz < 1.9 && dx * player.face >= -1.0) {
+        const dmg = Math.round(h.dmg * (fin ? 1.95 : isCrit ? 1.45 : 1));
+        damageEnemy(e, dmg, fin ? 1.4 : 0.5, fin ? t('smash') : isCrit ? `${t('crit')} -${dmg}` : '');
         hit = true;
       }
     }
-    if (hit) { SFX.hit(fin, isCrit); shake = Math.max(shake, fin ? 0.45 : 0.16); if (fin) hitstop = 0.055; }
+    if (hit) {
+      SFX.hit(fin, isCrit);
+      shake = Math.max(shake, fin ? 0.45 : 0.16);
+      if (fin) { hitstop = 0.055; critZoom = 0.26; }
+      else if (isCrit) critZoom = 0.14;
+    }
   }
 
-  function doJump() { if (player && player.y <= 0.01) { player.vy = 10.2; SFX.jump(); } }
+  function doJump() {
+    if (player && player.y <= 0.01 && state.screen === 'play') {
+      player.vy = 10.4; SFX.jump();
+      player.rig.anim.play(['Jump_Full_Short', 'Jump_Start'], { once: true, fade: 0.08, speed: 1.2 });
+      spawnDust(player.x, player.z);
+    }
+  }
   function doDodge() {
     if (!player || player.dodgeCd > 0 || state.screen !== 'play') return;
-    player.dodgeCd = 0.95; player.invuln = 0.42; player.dodgeVel = player.face * 11;
-    SFX.dodge(); spawnSpark(player.x, 0.3, player.z, 0xfde68a, 8, 3);
+    player.dodgeCd = 0.9; player.invuln = 0.44; player.dodgeVel = player.face * 11.5;
+    player.rig.anim.play(['Dodge_Forward', 'Dodge_Backward'], { once: true, fade: 0.06, speed: 1.35 });
+    SFX.dodge(); spawnDust(player.x, player.z); spawnSpark(player.x, 0.4, player.z, 0xfde68a, 8, 3);
   }
   function doUlt() {
     if (!player || player.ult < 100 || state.screen !== 'play') return;
-    player.ult = 0; shake = 0.6; hitstop = 0.08; SFX.ult();
+    player.ult = 0; shake = 0.65; hitstop = 0.08; critZoom = 0.4; SFX.ult();
     const h = curHero();
+    player.rig.anim.play(['2H_Melee_Attack_Spin', 'Spellcast_Long'], { once: true, fade: 0.08, speed: 1.2 });
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.6, 1.4, 32),
-      new THREE.MeshBasicMaterial({ color: h.glow, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      new THREE.RingGeometry(0.6, 1.5, 40),
+      new THREE.MeshBasicMaterial({ color: h.glow, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    ring.rotation.x = -Math.PI / 2; ring.position.set(player.x, 0.18, player.z);
+    ring.rotation.x = -Math.PI / 2; ring.position.set(player.x, 0.15, player.z);
     vfxGrp.add(ring);
-    particles3D.push({ m: ring, vx: 0, vy: 0, vz: 0, life: 0.45, isWave: true });
-    enemies.forEach(e => { if (Math.hypot(e.x - player.x, e.z - player.z) < 7.5) damageEnemy(e, Math.round(h.dmg * 2.9), 2.1, t('ultWord')); });
-    spawnSpark(player.x, 1.3, player.z, h.glow, 24, 8);
-  }
-
-  function animateBatyrRig(rig, dt, opts) {
-    const { moving = false, walk = 0, swing = 0, combo = 1, jump = 0, block = false, showcase = 0 } = opts;
-    // Breathing & blink
-    const breath = Math.sin(time * 2.4) * 0.028;
-    rig.torsoGrp.scale.y = 1 + breath * 0.55;
-    blinkTimer -= dt;
-    const blink = blinkTimer < 0.12;
-    if (blinkTimer < 0) blinkTimer = 2.6 + Math.random() * 2.8;
-    rig.eyelids.forEach(l => l.scale.y = blink ? 1.1 : 0.1);
-
-    // Subtle head look-around when idle
-    rig.headGrp.rotation.y = moving ? 0 : Math.sin(time * 1.1) * 0.22;
-    rig.headGrp.rotation.x = moving ? 0.05 : Math.sin(time * 1.7) * 0.05;
-
-    // Legs & knees (smooth blend!)
-    const stride = moving ? Math.sin(walk) * 0.65 : 0;
-    const tgtLegL = jump > 0.1 ? -0.6 : stride;
-    const tgtLegR = jump > 0.1 ?  0.4 : -stride;
-    rig.legL.rotation.x += (tgtLegL - rig.legL.rotation.x) * Math.min(1, dt * 14);
-    rig.legR.rotation.x += (tgtLegR - rig.legR.rotation.x) * Math.min(1, dt * 14);
-    rig.legL.userData.knee.rotation.x = jump > 0.1 ? 0.9 : Math.max(0, -rig.legL.rotation.x * 0.7);
-    rig.legR.userData.knee.rotation.x = jump > 0.1 ? 0.7 : Math.max(0, -rig.legR.rotation.x * 0.7);
-
-    // Arms & combat/showcase pose
-    const swingArc = swing > 0 ? Math.sin(swing * Math.PI) * (combo === 3 ? 2.5 : 1.85) : 0;
-    let rX = -0.35, rY = 0.0, lX = -0.25;
-    if (block) { rX = -1.3; lX = -1.45; }
-    else if (swing > 0) { rX = -1.7 + swingArc * 1.05; rY = 0.85 - swingArc * 1.1; }
-    else if (showcase > 0) { rX = -1.6 + Math.sin(showcase * Math.PI * 2) * 0.45; rY = 0.5; }
-    else if (moving) { rX = -0.35 - stride * 0.5; lX = -0.25 + stride * 0.5; }
-    rig.armR.rotation.x += (rX - rig.armR.rotation.x) * Math.min(1, dt * 16);
-    rig.armR.rotation.y += (rY - rig.armR.rotation.y) * Math.min(1, dt * 16);
-    rig.armL.rotation.x += (lX - rig.armL.rotation.x) * Math.min(1, dt * 14);
-
-    // Cape & horsehair plume wind animation
-    rig.capeSegs.forEach((seg, i) => {
-      const base = moving ? 0.42 : 0.12;
-      seg.rotation.x = (i === 0 ? base : 0.08) + Math.sin(time * (moving ? 9 : 3.2) + i * 0.8) * (moving ? 0.12 : 0.06);
-    });
-    rig.plumePivot.rotation.x = Math.sin(time * 6.5) * 0.14;
-    if (rig.aura) rig.aura.rotation.z += dt * 0.9;
+    particles.push({ m: ring, vx: 0, vy: 0, vz: 0, life: 0.5, maxLife: 0.5, isWave: true });
+    enemies.forEach(e => { if (!e.dead && Math.hypot(e.x - player.x, e.z - player.z) < 7.8) damageEnemy(e, Math.round(h.dmg * 3.0), 2.1, t('ultWord')); });
+    spawnSpark(player.x, 1.3, player.z, h.glow, 28, 9);
   }
 
   // ===========================================================================
-  //  UI & SCREEN MANAGEMENT
+  //  UI & SCREEN FLOW
   // ===========================================================================
   function applyLang() {
     document.getElementById('langBtn').textContent = LANGS[langIdx].toUpperCase();
     document.getElementById('tTitle').textContent = t('title');
     document.getElementById('tSubtitle').textContent = t('subtitle');
     document.getElementById('tSpinHint').textContent = t('spinHint');
+    document.getElementById('loadTxt').textContent = t('loading');
     document.getElementById('lblDmg').textContent = t('dmg');
     document.getElementById('lblHp').textContent = t('hp');
     document.getElementById('lblSpd').textContent = t('spd');
@@ -653,7 +633,7 @@
   function renderLevels() {
     const box = document.getElementById('levelGrid');
     box.innerHTML = ARENAS.map(a => {
-      const isBoss = a.id % 3 === 0, locked = a.id > state.unlockedLvl;
+      const isBoss = !!a.boss, locked = a.id > state.unlockedLvl;
       return `<button class="lvl-btn ${isBoss ? 'boss' : ''} ${a.id === state.selectedLvl ? 'active' : ''}" data-l="${a.id}" ${locked ? 'disabled' : ''}>${isBoss ? '🐉' : ''}${a.id}</button>`;
     }).join('');
     box.querySelectorAll('.lvl-btn').forEach(b => b.onclick = () => {
@@ -664,19 +644,23 @@
     });
   }
 
+  function snapMenuCam() {
+    const isLand = window.innerWidth > window.innerHeight * 1.18;
+    const dist = state.zoomClose ? 3.5 : isLand ? 6.8 : 6.4;
+    const tx = isLand ? 1.55 : 0;
+    const ty = state.zoomClose ? 1.55 : isLand ? 1.15 : 1.0;
+    camera.position.set(tx, state.zoomClose ? 1.85 : 2.15, dist);
+    camera.lookAt(tx, ty, 0);
+  }
+
   function openMenu() {
-    state.screen = 'menu';
+    state.screen = 'menu'; camMode = 'menu';
     clearGroup(entityGrp); clearGroup(vfxGrp);
-    enemies = []; arrows = []; particles3D = []; floatTexts = []; boss = null;
+    enemies = []; projectiles = []; particles = []; floatTexts = []; boss = null; bossSpawned = false;
     ['gameHud','mapTag','progTrack','joystick','actBar','bossBar','comboBadge','endOverlay'].forEach(i => document.getElementById(i).classList.add('hidden'));
     document.getElementById('menuOverlay').classList.remove('hidden');
     menuGrp.visible = true;
-    const isLand = window.innerWidth > window.innerHeight * 1.18;
-    const dist = state.zoomClose ? 4.4 : isLand ? 10.6 : 9.2;
-    const targetX = isLand ? 2.4 : 0;
-    const targetY = state.zoomClose ? 2.15 : isLand ? 1.55 : 1.25;
-    camera.position.set(targetX, state.zoomClose ? 2.3 : isLand ? 2.75 : 2.65, dist);
-    camera.lookAt(targetX, targetY, 0);
+    snapMenuCam();
     buildArena(curArena(), 52, true);
     rebuildMenuHero();
     renderLevels();
@@ -685,36 +669,46 @@
     SFX.playMusic('menu');
   }
 
-  function startLevel(lvl) {
+  async function startLevel(lvl) {
     SFX.ensure(); SFX.ui();
-    state.selectedLvl = lvl; state.screen = 'play';
+    state.selectedLvl = lvl; state.screen = 'intro'; camMode = 'intro'; camTimer = 1.15;
     menuGrp.visible = false;
     clearGroup(entityGrp); clearGroup(vfxGrp);
-    enemies = []; arrows = []; particles3D = []; floatTexts = []; boss = null;
+    enemies = []; projectiles = []; particles = []; floatTexts = []; boss = null; bossSpawned = false;
     levelLen = 46 + lvl * 5;
-    buildArena(curArena(), levelLen, false);
-
-    const h = curHero();
-    const rig = MOD.createBatyrRig(h, heroLv(h.id));
-    entityGrp.add(rig.root);
-    player = { rig, x: 0, y: 0, z: 0, vy: 0, face: 1, hp: h.hp, maxHp: h.hp, atkCd: 0, swing: 0, combo: 0, comboTimer: 0, invuln: 0, dodgeCd: 0, dodgeVel: 0, block: false, ult: 0, walk: 0, moving: false };
-    spawnCd = 1.1; runCoins = 0; runKills = 0; maxCombo = 0; camX = 0; shake = 0; hitstop = 0;
-
-    document.getElementById('lvlBadge').textContent = `${t('heroLvl')} ${lvl}`;
-    document.getElementById('mapTag').textContent = arenaName(curArena());
     document.getElementById('menuOverlay').classList.add('hidden');
     document.getElementById('endOverlay').classList.add('hidden');
-    ['gameHud','mapTag','progTrack','joystick','actBar'].forEach(i => document.getElementById(i).classList.remove('hidden'));
+    document.getElementById('lvlBadge').textContent = `${t('heroLvl')} ${lvl}`;
+    document.getElementById('mapTag').textContent = arenaName(curArena());
+    ['gameHud','mapTag','progTrack'].forEach(i => document.getElementById(i).classList.remove('hidden'));
     document.getElementById('bossBar').classList.add('hidden');
+
+    await buildArena(curArena(), levelLen, false);
+    const h = curHero();
+    const rig = await AST.createCharacter({ ...h, auraColor: h.glow });
+    entityGrp.add(rig.root);
+    player = { rig, x: 0, y: 0, z: 0, vy: 0, face: 1, hp: h.hp, maxHp: h.hp, atkCd: 0, combo: 0, comboTimer: 0, invuln: 0, dodgeCd: 0, dodgeVel: 0, block: false, ult: 0, moving: false, stepTimer: 0 };
+    spawnCd = 0.8; runCoins = 0; runKills = 0; maxCombo = 0; camX = 1.4; shake = 0; hitstop = 0;
+    const isLand = window.innerWidth > window.innerHeight * 1.18;
+    camera.position.set(camX, isLand ? 4.1 : 4.7, isLand ? 10.6 : 13.8);
+    camera.lookAt(camX, 1.2, -0.4);
+    // Spawn initial 3 diverse foes immediately for instant action!
+    const pool = curArena().enemyPool;
+    spawnEnemy(pool[0]); spawnEnemy(pool[1 % pool.length]); spawnEnemy(pool[2 % pool.length]);
     Ads.setBanner(false);
-    SFX.playMusic(lvl % 3 === 0 ? 'boss' : 'battle');
+    SFX.playMusic(curArena().boss ? 'boss' : 'battle');
     updateHud();
   }
 
   function finish(win) {
-    state.screen = 'end';
+    state.screen = 'end'; camMode = win ? 'victory' : 'menu'; victoryOrbit = 0;
     Ads.onRunFinished();
-    if (win) SFX.win();
+    if (win) {
+      SFX.win();
+      player?.rig.anim.play(['Cheer'], { fade: 0.15 });
+      spawnSpark(player.x, 1.8, player.z, 0xfde047, 36, 8);
+    } else player?.rig.anim.play(['Death_A'], { once: true, clamp: true });
+
     ['joystick','actBar','comboBadge'].forEach(i => document.getElementById(i).classList.add('hidden'));
     document.getElementById('endOverlay').classList.remove('hidden');
     document.getElementById('endTitle').textContent = win ? t('win') : t('lose');
@@ -737,10 +731,11 @@
     adBtn.onclick = () => Ads.showRewarded(win ? 'double_reward' : 'revive', () => {
       if (win) { state.coins += state.lastReward; persist(); SFX.levelUp(); adBtn.disabled = true; adBtn.textContent = `✓ +$${state.lastReward}`; }
       else {
-        player.hp = player.maxHp; player.invuln = 2.0; state.screen = 'play';
+        player.hp = player.maxHp; player.invuln = 2.0; state.screen = 'play'; camMode = 'battle';
+        player.rig.anim.play(['Idle'], { fade: 0.1 });
         document.getElementById('endOverlay').classList.add('hidden');
         ['joystick','actBar'].forEach(i => document.getElementById(i).classList.remove('hidden'));
-        spawnSpark(player.x, 1.2, player.z, 0x4ade80, 18, 7);
+        spawnSpark(player.x, 1.2, player.z, 0x4ade80, 20, 7);
       }
     });
     const nextBtn = document.getElementById('endNextBtn');
@@ -760,7 +755,7 @@
     document.getElementById('coinTxt').textContent = state.coins + runCoins;
     document.getElementById('ultTxt').textContent = player.ult >= 100 ? 'OK!' : `${Math.floor(player.ult)}%`;
     document.getElementById('ultBtn').classList.toggle('ready', player.ult >= 100);
-    if (boss && boss.hp > 0) {
+    if (boss && !boss.dead) {
       const bp = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
       document.getElementById('bossFill').style.width = bp + '%';
       document.getElementById('bossPct').textContent = bp + '%';
@@ -768,41 +763,32 @@
   }
 
   // ===========================================================================
-  //  MAIN LOOP (Animated World + Physics + 3D Combat + Projected Floating Text)
+  //  MAIN SIMULATION LOOP (Living World + GLB AnimationMixers + Enemy AI)
   // ===========================================================================
   const fLayer = document.getElementById('floatLayer');
   let lastTs = performance.now();
 
   function animateWorld(dt) {
-    animFlags.forEach((f, i) => { f.userData.banner.rotation.y = Math.sin(time * 4.5 + i) * 0.25; });
-    animCampfires.forEach((cf, i) => {
-      const s = 0.88 + Math.sin(time * 12 + i) * 0.16;
-      cf.userData.flame.scale.set(1, s, 1);
-      if (cf.userData.light) cf.userData.light.intensity = 2.0 + Math.sin(time * 14 + i) * 0.45;
+    animTrees.forEach(tr => { tr.obj.rotation.z = tr.baseZ + Math.sin(time * 1.4 + tr.phase) * 0.025; });
+    animTorches.forEach((lt, i) => { lt.intensity = (curArena().time === 'night' ? 2.8 : 1.5) + Math.sin(time * 14 + i) * 0.45; });
+    animClouds.forEach((c, i) => { c.position.x += dt * (0.45 + i * 0.08); if (c.position.x > 65) c.position.x = -25; });
+    animAnimals.forEach(an => {
+      if (an.anim) an.anim.update(dt);
+      if (an.kind === 'bird') {
+        const a = time * 0.42 + an.phase;
+        an.root.position.x = an.baseX + Math.cos(a) * 6.5;
+        an.root.position.z = -10 + Math.sin(a) * 4.2;
+        an.root.rotation.y = -a + Math.PI / 2;
+      }
     });
-    animHorses.forEach((hr, i) => {
-      hr.userData.neckGrp.rotation.x = Math.sin(time * 1.4 + i) * 0.18;
-      hr.userData.tail.rotation.z = Math.sin(time * 3.8 + i) * 0.22;
-    });
-    animEagles.forEach(eg => {
-      const a = time * 0.45 + eg.userData.phase;
-      eg.position.x = eg.userData.baseX + Math.cos(a) * 6;
-      eg.position.z = -9 + Math.sin(a) * 4;
-      eg.rotation.y = -a;
-      const fl = Math.sin(time * 5 + eg.userData.phase) * 0.25;
-      eg.userData.wL.rotation.z = fl; eg.userData.wR.rotation.z = -fl;
-    });
-    if (animWater) animWater.position.y = 0.04 + Math.sin(time * 2.2) * 0.03;
-    if (animWaterfall) animWaterfall.material.opacity = 0.62 + Math.sin(time * 7) * 0.12;
-    if (finishGate && finishGate.userData.portal) finishGate.userData.portal.material.opacity = 0.24 + Math.sin(time * 5) * 0.12;
-    clouds.forEach((c, i) => { c.position.x += dt * (0.45 + i * 0.1); if (c.position.x > 60) c.position.x = -20; });
+    if (animWater) animWater.position.y = 0.05 + Math.sin(time * 2.1) * 0.03;
     if (weatherPts) {
       const w = curArena().weather, arr = weatherPts.geometry.attributes.position.array;
       for (let i = 0; i < arr.length; i += 3) {
         if (w === 'stars') break;
         if (w === 'snow' || w === 'rain' || w === 'leaves' || w === 'petals') {
-          arr[i + 1] -= dt * (w === 'rain' ? 11 : w === 'snow' ? 2.2 : 1.5);
-          arr[i] += Math.sin(time + i) * dt * 0.6;
+          arr[i + 1] -= dt * (w === 'rain' ? 11 : w === 'snow' ? 2.1 : 1.4);
+          arr[i] += Math.sin(time + i) * dt * 0.5;
           if (arr[i + 1] < 0) arr[i + 1] = 12;
         } else if (w === 'ember') {
           arr[i + 1] += dt * 1.8; if (arr[i + 1] > 11) arr[i + 1] = 0.2;
@@ -815,6 +801,109 @@
     }
   }
 
+  function updateEnemyAI(e, dt) {
+    if (e.dead) {
+      e.deathTimer -= dt;
+      if (e.deathTimer <= 0) { if (e.telegraph) vfxGrp.remove(e.telegraph); entityGrp.remove(e.rig.root); }
+      return;
+    }
+    e.rig.anim.update(dt);
+    if (e.rig.horseAnim) e.rig.horseAnim.update(dt);
+    if (e.flash > 0) { e.flash -= dt; if (e.flash <= 0) e.rig.flash(false); }
+    if (e.atkCd > 0) e.atkCd -= dt;
+    if (e.stateTimer > 0) { e.stateTimer -= dt; if (e.stateTimer <= 0 && e.state !== 'slam') e.state = 'move'; }
+
+    const dx = player.x - e.x, dz = player.z - e.z, dist = Math.hypot(dx, dz) || 1;
+    e.face = dx >= 0 ? 1 : -1;
+    e.rig.root.rotation.y = e.face > 0 ? Math.PI / 2 : -Math.PI / 2;
+    e.rig.root.position.set(e.x, 0, e.z);
+    if (e.rig.root.userData.aura) e.rig.root.userData.aura.rotation.z += dt * 0.9;
+
+    if (e.state === 'hurt') return;
+
+    // Ground telegraph heavy slam!
+    if (e.state === 'slam') {
+      if (e.stateTimer <= 0) {
+        if (e.telegraph) { vfxGrp.remove(e.telegraph); e.telegraph = null; }
+        e.state = 'move'; e.atkCd = 1.6;
+        spawnSpark(e.x, 0.4, e.z, 0xf97316, 18, 6);
+        shake = Math.max(shake, 0.35);
+        if (dist < (e.isBoss ? 3.2 : 2.3) && player.y < 0.9 && player.invuln <= 0) {
+          applyPlayerHit(e.dmg * 1.35);
+        }
+      }
+      return;
+    }
+
+    const ai = e.spec.ai;
+    let moveX = 0, moveZ = 0;
+
+    if (ai === 'ranged') {
+      if (dist < 4.5) { moveX = -dx / dist; moveZ = -dz / dist; }
+      else if (dist > 8.0) { moveX = dx / dist; moveZ = dz / dist; }
+      if (e.atkCd <= 0 && dist < 10.5) {
+        e.atkCd = 2.1; e.rig.anim.play(['2H_Ranged_Shoot', '1H_Ranged_Shoot'], { once: true, fade: 0.1 });
+        const ar = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.78, 6), new THREE.MeshBasicMaterial({ color: 0xfb7185 }));
+        ar.rotation.z = e.face > 0 ? -Math.PI / 2 : Math.PI / 2;
+        ar.position.set(e.x + e.face * 0.8, 1.3, e.z);
+        vfxGrp.add(ar);
+        projectiles.push({ m: ar, x: ar.position.x, z: e.z, vx: e.face * 10.5, dmg: e.dmg, enemyProj: true, life: 1.8 });
+      }
+    } else if (ai === 'block' && dist < 3.2 && player.atkCd > 0.05 && Math.random() < 0.04) {
+      e.state = 'block'; e.stateTimer = 0.75; e.rig.anim.play(['Blocking', 'Block'], { fade: 0.1 });
+    } else if (ai === 'dodge' && dist < 2.8 && player.atkCd > 0.08 && Math.random() < 0.045) {
+      e.x -= e.face * 2.0; e.rig.anim.play(['Dodge_Backward'], { once: true, fade: 0.08 });
+      e.state = 'hurt'; e.stateTimer = 0.25;
+    } else if ((ai === 'slam' || ai === 'boss') && dist < (e.isBoss ? 3.4 : 2.5) && e.atkCd <= 0 && Math.random() < 0.35) {
+      e.state = 'slam'; e.stateTimer = e.isBoss ? 0.85 : 0.95;
+      e.rig.anim.play(['2H_Melee_Attack_Chop', '1H_Melee_Attack_Chop'], { once: true, fade: 0.1, speed: 0.75 });
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.3, e.isBoss ? 2.6 : 1.9, 28),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+      );
+      ring.rotation.x = -Math.PI / 2; ring.position.set(e.x, 0.06, e.z);
+      vfxGrp.add(ring); e.telegraph = ring;
+      return;
+    } else if (ai === 'rally' && e.atkCd <= 0 && enemies.length > 1 && Math.random() < 0.01) {
+      e.atkCd = 3.0; e.rig.anim.play(['Cheer', 'Spellcast_Raise'], { once: true });
+      spawnSpark(e.x, 1.4, e.z, 0xfde047, 14, 4);
+      enemies.forEach(al => { if (!al.dead && al !== e) al.spd = Math.min(al.spec.spd * 1.25, al.spd + 0.35); });
+    } else {
+      // Standard chase, flank, or cavalry charge
+      const flankOffset = ai === 'flank' ? e.flankSign * (dist > 2.2 ? 1.5 : 0) : 0;
+      const tdx = player.x - e.x, tdz = (player.z + flankOffset) - e.z, td = Math.hypot(tdx, tdz) || 1;
+      const stopDist = ai === 'charge' ? 0.8 : (e.isBoss ? 2.1 : 1.45);
+      if (td > stopDist) { moveX = tdx / td; moveZ = tdz / td; }
+      if (dist < (e.isBoss ? 2.5 : 1.75) && e.atkCd <= 0 && player.y < 0.9) {
+        e.atkCd = e.isBoss ? 1.05 : 1.2;
+        e.rig.anim.play(['1H_Melee_Attack_Slice_Horizontal', '2H_Melee_Attack_Slice', '1H_Melee_Attack_Chop'], { once: true, fade: 0.08 });
+        applyPlayerHit(e.dmg);
+      }
+    }
+
+    if (Math.hypot(moveX, moveZ) > 0.05) {
+      e.x += moveX * e.spd * dt;
+      e.z = Math.max(-2.7, Math.min(2.7, e.z + moveZ * e.spd * 0.72 * dt));
+      e.rig.anim.play(e.spd > 2.9 ? ['Running_A', 'Running_B'] : ['Walking_A', 'Walking_B'], { fade: 0.14 });
+    } else if (e.atkCd < 0.5) {
+      e.rig.anim.play(['Idle'], { fade: 0.18 });
+    }
+  }
+
+  function applyPlayerHit(rawDmg) {
+    if (!player || player.invuln > 0) return;
+    if (player.block) {
+      player.hp -= Math.max(1, Math.round(rawDmg * 0.25));
+      SFX.block(); spawnSpark(player.x + player.face * 0.6, 1.3, player.z, 0x7dd3fc, 10, 5);
+      addFloatText(player.x, 2.3, player.z, t('blocked'), '#7dd3fc', true);
+    } else {
+      player.hp -= Math.round(rawDmg); player.invuln = 0.45; shake = 0.32; SFX.hurt();
+      player.rig.anim.play(['Hit_A'], { once: true, fade: 0.08 });
+      spawnSpark(player.x, 1.2, player.z, 0xe11d48, 10, 5);
+      if (player.hp <= 0) { updateHud(); finish(false); }
+    }
+  }
+
   function loop(ts) {
     const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
     time += dt;
@@ -824,20 +913,37 @@
       if (!menuDrag) menuSpin += dt * 0.42;
       if (menuRig) {
         menuRig.root.rotation.y = menuSpin;
+        menuRig.anim.update(dt);
+        if (menuRig.root.userData.aura) menuRig.root.userData.aura.rotation.z += dt * 0.8;
         showcaseTimer -= dt;
-        if (showcaseTimer <= 0) { showcaseAmt = 0.9; showcaseTimer = 4.2; }
-        if (showcaseAmt > 0) showcaseAmt = Math.max(0, showcaseAmt - dt);
-        animateBatyrRig(menuRig, dt, { showcase: showcaseAmt });
+        if (showcaseTimer <= 0) {
+          showcaseTimer = 5.2;
+          menuRig.anim.play(['Cheer', '1H_Melee_Attack_Slice_Diagonal'], { once: true, fade: 0.15 });
+        } else if (menuRig.anim.currentName !== 'Idle' && showcaseTimer < 4.0) {
+          menuRig.anim.play(['Idle'], { fade: 0.22 });
+        }
       }
       const isLand = window.innerWidth > window.innerHeight * 1.18;
-      const dist = state.zoomClose ? 4.4 : isLand ? 10.6 : 9.2;
-      const targetX = isLand ? 2.4 : 0;
-      const targetY = state.zoomClose ? 2.15 : isLand ? 1.55 : 1.25;
-      camera.position.lerp(new THREE.Vector3(targetX, state.zoomClose ? 2.3 : isLand ? 2.75 : 2.65, dist), Math.min(1, dt * 6));
-      camera.lookAt(targetX, targetY, 0);
+      const dist = state.zoomClose ? 3.5 : isLand ? 6.8 : 6.4;
+      const tx = isLand ? 1.55 : 0;
+      const ty = state.zoomClose ? 1.55 : isLand ? 1.15 : 1.0;
+      camera.position.lerp(new THREE.Vector3(tx, state.zoomClose ? 1.85 : 2.15, dist), Math.min(1, dt * 6));
+      camera.lookAt(tx, ty, 0);
       fLayer.innerHTML = '';
+    } else if (state.screen === 'intro' && player) {
+      camTimer -= dt;
+      player.rig.anim.update(dt);
+      enemies.forEach(e => { e.rig.anim.update(dt); if (e.rig.horseAnim) e.rig.horseAnim.update(dt); });
+      const p = 1 - Math.max(0, camTimer / 1.15);
+      const isLand = window.innerWidth > window.innerHeight * 1.18;
+      camera.position.set(-4 + p * 5.2, 5.2 - p * (isLand ? 1.7 : 1.1), 13.8 - p * (isLand ? 5.2 : 3.4));
+      camera.lookAt(1.8 * p, 1.15, -0.4);
+      if (camTimer <= 0) {
+        state.screen = 'play'; camMode = 'battle';
+        ['joystick','actBar'].forEach(i => document.getElementById(i).classList.remove('hidden'));
+      }
     } else if (state.screen === 'play' && player) {
-      if (hitstop > 0) { hitstop -= dt; }
+      if (hitstop > 0) hitstop -= dt;
       else {
         const h = curHero();
         let vx = (keys['KeyD']||keys['ArrowRight']?1:0) - (keys['KeyA']||keys['ArrowLeft']?1:0);
@@ -852,95 +958,103 @@
           player.x = Math.max(-2, Math.min(levelLen + 1, player.x + vx * h.spd * dt));
           player.z = Math.max(-2.7, Math.min(2.7, player.z + vz * h.spd * 0.78 * dt));
           if (Math.abs(vx) > 0.06) player.face = vx >= 0 ? 1 : -1;
-          player.walk += dt * 11;
+          player.stepTimer -= dt;
+          if (player.stepTimer <= 0 && player.y <= 0.02) { player.stepTimer = 0.26; spawnDust(player.x, player.z); }
         }
-        if (player.x >= levelLen) { finish(true); }
+        if (player.x >= levelLen) finish(true);
         if (player.y > 0 || player.vy > 0) { player.vy -= 27 * dt; player.y += player.vy * dt; if (player.y <= 0) { player.y = 0; player.vy = 0; } }
         if (player.atkCd > 0) player.atkCd -= dt;
-        if (player.swing > 0) player.swing = Math.max(0, player.swing - dt * 5.2);
         if (player.dodgeCd > 0) player.dodgeCd -= dt;
         if (player.comboTimer > 0) player.comboTimer -= dt; else { player.combo = 0; document.getElementById('comboBadge').classList.add('hidden'); }
         if (player.invuln > 0) player.invuln -= dt;
         if (shake > 0.02) shake *= 0.84; else shake = 0;
+        if (critZoom > 0) critZoom = Math.max(0, critZoom - dt);
 
+        // Smooth player skeletal animation states
         player.rig.root.position.set(player.x, player.y, player.z);
-        player.rig.root.rotation.y += ((player.face > 0 ? Math.PI / 2 : -Math.PI / 2) - player.rig.root.rotation.y) * Math.min(1, dt * 14);
-        animateBatyrRig(player.rig, dt, { moving: player.moving, walk: player.walk, swing: player.swing, combo: player.combo, jump: player.y, block: player.block });
+        player.rig.root.rotation.y += ((player.face > 0 ? Math.PI / 2 : -Math.PI / 2) - player.rig.root.rotation.y) * Math.min(1, dt * 15);
+        if (player.rig.root.userData.aura) player.rig.root.userData.aura.rotation.z += dt * 1.1;
+        if (player.atkCd <= 0 && player.dodgeVel < 0.5 && player.y <= 0.02) {
+          if (player.block) player.rig.anim.play(['Blocking', 'Block'], { fade: 0.1 });
+          else if (player.moving) player.rig.anim.play(['Running_A', 'Running_B'], { fade: 0.12 });
+          else player.rig.anim.play(['Idle'], { fade: 0.16 });
+        }
+        player.rig.anim.update(dt);
 
-        // Spawning
+        // Wave spawning + Boss reveal
         spawnCd -= dt;
-        if (spawnCd <= 0 && enemies.length < (state.gfx === 'LOW' ? 5 : 8)) {
-          spawnEnemy(false); spawnCd = Math.max(0.7, 1.5 - state.selectedLvl * 0.04);
+        const maxEn = state.gfx === 'LOW' ? 5 : 8;
+        if (spawnCd <= 0 && enemies.filter(e => !e.dead).length < maxEn) {
+          spawnEnemy(); spawnCd = Math.max(1.1, 2.2 - state.selectedLvl * 0.06);
         }
-        if (state.selectedLvl % 3 === 0 && !boss && player.x >= levelLen * 0.72) spawnEnemy(true);
+        if (curArena().boss && !bossSpawned && player.x >= levelLen * 0.68) spawnEnemy(curArena().boss, true);
 
-        // Enemies AI
-        for (const e of enemies) {
-          e.phase += dt * 3.5;
-          const dx = player.x - e.x, dz = player.z - e.z, d = Math.hypot(dx, dz) || 1;
-          e.face = dx >= 0 ? 1 : -1;
-          e.x += (dx / d) * e.spd * dt; e.z += (dz / d) * e.spd * 0.65 * dt;
-          e.rig.position.set(e.x, e.type === 'dragon' ? Math.sin(e.phase) * 0.25 : 0, e.z);
-          e.rig.rotation.y = e.face > 0 ? Math.PI / 2 : -Math.PI / 2;
-          if (e.type === 'dragon') {
-            const p = e.rig.userData.parts;
-            const fl = Math.sin(time * 7.2) * 0.6;
-            if (p?.wingL) p.wingL.rotation.z = fl - 0.1;
-            if (p?.wingR) p.wingR.rotation.z = -fl + 0.1;
-            if (p?.tail) p.tail.forEach((seg, ti) => { seg.rotation.y = Math.sin(time * 4.5 - ti * 0.55) * 0.18; });
-          }
-          if (e.flash > 0) e.flash -= dt;
-          if (e.atkCd > 0) e.atkCd -= dt;
-          const hr = e.type === 'dragon' ? 2.0 : e.type === 'dau' ? 1.2 : 0.9;
-          if (Math.abs(dx) < hr && Math.abs(dz) < 1.0 && player.y < 0.85 && e.atkCd <= 0 && player.invuln <= 0) {
-            e.atkCd = 0.9;
-            if (player.block) {
-              const dmg = Math.max(1, Math.round(e.dmg * 0.25));
-              player.hp -= dmg; SFX.block(); spawnSpark(player.x + player.face * 0.6, 1.3, player.z, 0xfef08a, 10, 5);
-              addFloatText(player.x, 2.5, player.z, t('blocked'), '#7dd3fc', true);
-            } else {
-              player.hp -= e.dmg; player.invuln = 0.45; shake = 0.35; SFX.hurt();
-              spawnSpark(player.x, 1.2, player.z, 0xe11d48, 10, 5);
-              if (player.hp <= 0) { updateHud(); finish(false); }
+        for (const e of enemies) updateEnemyAI(e, dt);
+        enemies = enemies.filter(e => !(e.dead && e.deathTimer <= 0));
+        if (boss && boss.dead) boss = null;
+
+        // Arrows & projectiles
+        projectiles.forEach(p => {
+          p.x += p.vx * dt; p.m.position.x = p.x; p.life -= dt;
+          if (p.enemyProj) {
+            if (Math.abs(player.x - p.x) < 0.8 && Math.abs(player.z - p.z) < 1.1 && player.y < 1.0) {
+              applyPlayerHit(p.dmg); p.life = 0;
+            }
+          } else {
+            for (const e of enemies) {
+              if (!e.dead && Math.abs(e.x - p.x) < 1.1 && Math.abs(e.z - p.z) < 1.4) {
+                damageEnemy(e, p.dmg, 0.5, p.crit ? `${t('crit')} -${p.dmg}` : ''); p.life = 0; break;
+              }
             }
           }
-        }
-        enemies = enemies.filter(e => e.hp > 0);
-        if (boss && boss.hp <= 0) boss = null;
-
-        arrows.forEach(a => {
-          a.x += a.vx * dt; a.m.position.x = a.x; a.life -= dt;
-          for (const e of enemies) {
-            if (Math.abs(e.x - a.x) < 1.05 && Math.abs(e.z - a.z) < 1.4) {
-              damageEnemy(e, a.dmg, 0.5, a.crit ? `${t('crit')} -${a.dmg}` : ''); a.life = 0; break;
-            }
-          }
-          if (a.life <= 0) vfxGrp.remove(a.m);
-        });
-        arrows = arrows.filter(a => a.life > 0);
-
-        particles3D.forEach(p => {
-          p.life -= dt;
-          if (p.isWave) { p.m.scale.addScalar(dt * 12); p.m.material.opacity = Math.max(0, p.life * 2); }
-          else if (p.isArc) { p.m.material.opacity = Math.max(0, p.life * 4.5); }
-          else { p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.vy -= 14 * dt; }
           if (p.life <= 0) vfxGrp.remove(p.m);
         });
-        particles3D = particles3D.filter(p => p.life > 0);
+        projectiles = projectiles.filter(p => p.life > 0);
       }
 
-      camX += ((player.x + player.face * 1.3) - camX) * Math.min(1, dt * 5.2);
+      // Dynamic cinematic combat camera + Boss reveal + Crit zoom
       const isLand = window.innerWidth > window.innerHeight * 1.18;
-      camera.position.set(camX + (Math.random() - 0.5) * shake, isLand ? 3.8 : 4.6, isLand ? 9.2 : 13.4);
-      camera.lookAt(camX, 1.25, -0.45);
-      sunLight.position.set(camX + 14, 22, 16);
+      if (camMode === 'boss' && boss && !boss.dead) {
+        camTimer -= dt;
+        camera.position.lerp(new THREE.Vector3(boss.x - 1.5, 3.2, isLand ? 6.5 : 8.5), Math.min(1, dt * 4.5));
+        camera.lookAt(boss.x, 1.8, boss.z);
+        if (camTimer <= 0) camMode = 'battle';
+      } else {
+        camX += ((player.x + player.face * 1.4) - camX) * Math.min(1, dt * 5.2);
+        const zPull = critZoom > 0 ? -1.4 : 0;
+        camZ = (isLand ? 10.6 : 13.8) + zPull;
+        camY = isLand ? 4.1 : 4.7;
+        camera.position.lerp(new THREE.Vector3(camX + (Math.random() - 0.5) * shake, camY, camZ), Math.min(1, dt * 7));
+        camera.lookAt(camX, 1.2, -0.4);
+      }
+      sunLight.position.set(camX + 16, 24, 18);
       sunLight.target.position.set(camX, 0, 0);
       updateHud();
+    } else if (state.screen === 'end' && player) {
+      player.rig.anim.update(dt);
+      if (camMode === 'victory') {
+        victoryOrbit += dt * 0.55;
+        camera.position.set(player.x + Math.cos(victoryOrbit) * 5.5, 2.7, player.z + Math.sin(victoryOrbit) * 5.5);
+        camera.lookAt(player.x, 1.2, player.z);
+      }
+    }
 
-      // Render crisp projected floating damage texts
+    // Update particles & crisp projected floating texts
+    particles.forEach(p => {
+      p.life -= dt;
+      const alpha = Math.max(0, p.life / (p.maxLife || 0.5));
+      if (p.isWave) { p.m.scale.addScalar(dt * 12); p.m.material.opacity = alpha; }
+      else if (p.isArc) { p.m.material.opacity = alpha; }
+      else if (p.grow) { p.m.position.y += p.vy * dt; p.m.scale.addScalar(dt * p.grow); p.m.material.opacity = alpha * 0.5; }
+      else { p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.vy -= 14 * dt; p.m.material.opacity = alpha; }
+      if (p.life <= 0) vfxGrp.remove(p.m);
+    });
+    particles = particles.filter(p => p.life > 0);
+
+    if (state.screen === 'play') {
       let html = '';
       floatTexts.forEach(ft => {
-        ft.y += dt * 1.9; ft.life -= dt * 1.2;
+        ft.y += dt * 1.9; ft.life -= dt * 1.15;
         const v = new THREE.Vector3(ft.x, ft.y, ft.z).project(camera);
         if (v.z < 1 && ft.life > 0) {
           const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
@@ -950,14 +1064,14 @@
       });
       floatTexts = floatTexts.filter(ft => ft.life > 0);
       fLayer.innerHTML = html;
-    }
+    } else fLayer.innerHTML = '';
 
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
 
   // ===========================================================================
-  //  UI EVENTS
+  //  UI EVENTS & CONTROLS
   // ===========================================================================
   document.getElementById('carPrev').onclick = () => { SFX.ui(); heroIdx = (heroIdx - 1 + HEROES.length) % HEROES.length; persist(); rebuildMenuHero(); updateHeroCard(); };
   document.getElementById('carNext').onclick = () => { SFX.ui(); heroIdx = (heroIdx + 1) % HEROES.length; persist(); rebuildMenuHero(); updateHeroCard(); };
@@ -967,16 +1081,10 @@
   document.getElementById('toMenuBtn').onclick = openMenu;
   document.getElementById('upgBtn').onclick = () => {
     const h = curHero(), lv = heroLv(h.id), cost = 60 + lv * 50;
-    if (state.coins >= cost) {
-      state.coins -= cost; state.heroUp[h.id] = lv + 1; persist(); SFX.levelUp();
-      rebuildMenuHero(); updateHeroCard();
-    }
+    if (state.coins >= cost) { state.coins -= cost; state.heroUp[h.id] = lv + 1; persist(); SFX.levelUp(); updateHeroCard(); }
   };
-  document.getElementById('freeCoinBtn').onclick = () => Ads.showRewarded('free_coins', () => {
-    state.coins += 150; persist(); SFX.levelUp(); updateHeroCard();
-  });
+  document.getElementById('freeCoinBtn').onclick = () => Ads.showRewarded('free_coins', () => { state.coins += 150; persist(); SFX.levelUp(); updateHeroCard(); });
 
-  // Bio modal
   document.getElementById('bioBtn').onclick = () => {
     const h = curHero(), l = LANGS[langIdx];
     document.getElementById('bioTitle').textContent = h.name;
@@ -986,7 +1094,6 @@
   };
   document.getElementById('closeBioBtn').onclick = () => document.getElementById('bioModal').classList.add('hidden');
 
-  // Settings modal (Graphics / Music / SFX / Vibration)
   document.getElementById('setBtn').onclick = () => {
     document.getElementById('setTitle').textContent = t('settings');
     document.getElementById('tGfx').textContent = t('graphics');
@@ -1005,7 +1112,6 @@
   document.getElementById('chkSfx').onchange = e => { SFX.prefs.sfx = e.target.checked; persist(); };
   document.getElementById('chkVibro').onchange = e => { SFX.prefs.vibro = e.target.checked; persist(); };
 
-  // Combat buttons
   document.getElementById('atkBtn').addEventListener('pointerdown', e => { e.preventDefault(); doAttack(); });
   document.getElementById('jmpBtn').addEventListener('pointerdown', e => { e.preventDefault(); doJump(); });
   document.getElementById('ddgBtn').addEventListener('pointerdown', e => { e.preventDefault(); doDodge(); });
@@ -1014,7 +1120,6 @@
   blk.addEventListener('pointerdown', e => { e.preventDefault(); if (player) player.block = true; });
   ['pointerup','pointercancel','pointerleave'].forEach(ev => blk.addEventListener(ev, () => { if (player) player.block = false; }));
 
-  // Spin hero by dragging on menu canvas
   canvas.addEventListener('pointerdown', e => { SFX.ensure(); if (state.screen === 'menu') { menuDrag = true; menuLastX = e.clientX; } });
   window.addEventListener('pointermove', e => { if (menuDrag && state.screen === 'menu') { menuSpin += (e.clientX - menuLastX) * 0.014; menuLastX = e.clientX; } });
   window.addEventListener('pointerup', () => { menuDrag = false; });
@@ -1034,7 +1139,6 @@
     if (e.code === 'ShiftLeft' || e.code === 'KeyL') { if (player) player.block = false; }
   });
 
-  // Multi-touch safe Joystick
   (() => {
     const base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob'), MAX = 44;
     const move = e => {
@@ -1050,6 +1154,29 @@
     base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end); base.addEventListener('lostpointercapture', end);
   })();
 
-  openMenu();
-  requestAnimationFrame(loop);
+  // Boot: preload Stage 1 critical GLB bundle with live progress bar, then enter 3D Hero Select!
+  async function boot() {
+    applyLang();
+    const fill = document.getElementById('loadFill');
+    const h = curHero();
+    const critical = [
+      h.model, h.handR, h.handL,
+      'assets/models/heroes/Rogue.glb',
+      'assets/models/heroes/Rogue_Hooded.glb',
+      'assets/models/weapons/dagger.glb',
+      'assets/models/weapons/sword_1handed.glb',
+      'assets/models/weapons/crossbow_1handed.glb',
+      'assets/models/environment/mountain_A_grass_trees.glb',
+      'assets/models/environment/hills_A_trees.glb',
+      'assets/models/environment/trees_A_large.glb',
+      'assets/models/environment/rock_single_A.glb',
+      'assets/models/animals/Horse.glb',
+      'assets/models/animals/Stork.glb'
+    ];
+    await AST.preloadBatch(critical, p => { if (fill) fill.style.width = `${Math.round(12 + p * 88)}%`; });
+    document.getElementById('loadOverlay').classList.add('hidden');
+    openMenu();
+    requestAnimationFrame(loop);
+  }
+  boot();
 })();

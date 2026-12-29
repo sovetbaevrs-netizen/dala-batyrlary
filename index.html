@@ -147,10 +147,10 @@
     .title-box { text-align: center; }
     .title-box h1 {
       font-size: clamp(22px, 5.4vw, 32px); font-weight: 900; color: var(--gold); letter-spacing: 1.2px;
-      text-shadow: 0 3px 0 #5c3614, 0 0 28px rgba(244,207,103,0.6); line-height: 1.05;
+      text-shadow: 0 3px 0 #45210a, 0 4px 16px rgba(0,0,0,0.92), 0 0 24px rgba(244,207,103,0.45); line-height: 1.05;
     }
-    .title-box p { font-size: 11px; color: var(--sand); opacity: 0.9; text-shadow: 0 1px 6px rgba(0,0,0,0.9); }
-    .hint-spin { font-size: 10px; font-weight: 700; color: rgba(244,226,194,0.8); text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+    .title-box p { font-size: 11px; font-weight: 700; color: #fff8e7; text-shadow: 0 2px 8px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.95); }
+    .hint-spin { font-size: 10px; font-weight: 800; color: #fef3c7; text-shadow: 0 2px 6px rgba(0,0,0,0.95); }
 
     .car-arrows { width: 100%; max-width: 620px; margin: 0 auto; display: flex; justify-content: space-between; pointer-events: none; }
     .car-arrow {
@@ -215,6 +215,8 @@
       .title-box h1 { font-size: 19px; }
       .car-arrows { grid-column: 1; grid-row: 2; align-self: center; max-width: none; width: 100%; padding: 0 16px; margin: 0; }
       .menu-bottom { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
+      #bossBar { top: max(40px, calc(env(safe-area-inset-top) + 34px)); width: min(270px, 48vw); padding: 4px 10px; }
+      #mapTag { top: max(6px, env(safe-area-inset-top)); font-size: 10px; padding: 2px 10px; }
     }
 
     /* Modals */
@@ -365,12 +367,25 @@
     </div>
   </div>
 
-  <!-- Vendored offline Three.js r152.2 (MIT License) + modular game architecture -->
+  <!-- Loading Overlay -->
+  <div class="overlay-modal" id="loadOverlay" style="z-index:50;background:radial-gradient(circle at center,#122645,#071020);">
+    <div class="modal-card" style="border-color:var(--gold);gap:14px;">
+      <div class="orn-bar"></div>
+      <h2 style="color:var(--gold);font-size:24px;letter-spacing:1px;">ДАЛА БАТЫРЛАРЫ</h2>
+      <p id="loadTxt" style="font-size:13px;color:var(--sand);opacity:0.9;">Загрузка 3D-моделей...</p>
+      <div style="width:100%;height:10px;background:#0f172a;border-radius:99px;overflow:hidden;border:1px solid rgba(244,207,103,0.45);">
+        <div id="loadFill" style="height:100%;width:12%;background:linear-gradient(90deg,var(--gold),var(--turq));transition:width 0.18s;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vendored offline Three.js r147 (MIT) + GLTFLoader + SkeletonUtils + real CC0 GLB pipeline -->
   <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="vendor/SkeletonUtils.js"></script>
   <script src="src/data.js"></script>
   <script src="src/audio.js"></script>
-  <script src="src/textures.js"></script>
-  <script src="src/models.js"></script>
+  <script src="src/assets.js"></script>
   <script src="src/game.js"></script>
 </body>
 </html>
