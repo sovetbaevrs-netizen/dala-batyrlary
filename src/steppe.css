@@ -41,8 +41,8 @@ button:active { transform: scale(.96); }
   background: var(--panel); box-shadow: 0 12px 30px #02141d88, inset 0 0 0 4px #081c23, inset 0 0 0 5px #d5ae572b;
   padding: clamp(16px, 2.3vh, 23px);
 }
-.menu-bottom > .orn-bar { position: absolute; top: -1px; width: 82%; left: 9%; }
-.count { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); border: 1px solid #efc472; background: #0e323a; color: var(--gold); padding: 4px 14px; border-radius: 24px; font: 700 11px/1.15 sans-serif; letter-spacing: .1em; }
+.menu-bottom > .orn-bar { position: absolute; top: 0; width: 82%; left: 9%; opacity: .55; z-index: 1; }
+.count { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); z-index: 3; border: 1px solid #efc472; background: #0b2b33; color: var(--gold); padding: 4px 14px; border-radius: 24px; font: 700 11px/1.15 sans-serif; letter-spacing: .1em; box-shadow: 0 2px 8px #021218aa; }
 .hero-head { gap: 6px; }
 .hero-head > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .hero-head .grp { align-items: flex-end; max-width: 34%; text-align: right; }
@@ -114,20 +114,35 @@ button:active { transform: scale(.96); }
   .car-arrows { min-height: 105px; }
 }
 /* Keep the strike under the right thumb and clear of the joystick. */
-.actions { grid-template-columns: repeat(3,clamp(48px,15vw,63px)); gap: 6px; }
-.act { min-width: 0; min-height: 56px; border: var(--line); border-radius: 13px; font-size: clamp(8px,2.4vw,10px); padding: 4px 1px; }
-.act .ico { height: 23px; width: 23px; color: #ffdda4; }
-.act.atk { grid-column: 1 / -1; min-height: 56px; flex-direction: row; gap: 9px; border: 1px solid #ffcd7f; border-radius: 12px; background: linear-gradient(#b04325eb,#632316ed); }
+.actions { grid-template-columns: repeat(3,clamp(52px,15.5vw,66px)); gap: 6px; }
+.act { min-width: 0; min-height: 54px; border: var(--line); border-radius: 13px; font-size: clamp(8.5px,2.4vw,10px); padding: 4px 2px; }
+.act .ico { height: 22px; width: 22px; color: #ffdda4; }
+.act.auto { grid-column: 1 / -1; min-height: 32px; flex-direction: row; gap: 7px; border-radius: 999px; font-size: 10.5px; letter-spacing: .06em; padding: 3px 12px; justify-self: end; border-color: #6b8d9480; background: #061c24c9; color: #cbd5e1; }
+.act.auto.on { border-color: #56dfce; background: linear-gradient(90deg,#0f4a48e8,#092b33e8); color: #bffcf3; box-shadow: 0 0 14px #56dfce44; }
+.auto-dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+.act.auto.on .auto-dot { background: #56dfce; box-shadow: 0 0 8px #56dfce; }
+.act.atk { grid-column: 1 / -1; min-height: 60px; flex-direction: row; gap: 9px; border: 1.5px solid #ffcd7f; border-radius: 14px; font-size: 13px; letter-spacing: .06em; background: linear-gradient(#b84626f0,#6b2416f0); box-shadow: 0 4px 16px #6b241677; }
 .act.blk, .act.ddg, .act.jmp { border-color: #d7ba7b99; }
-.act.ult { padding: 4px; font-size: 11px; border-radius: 11px; background: linear-gradient(90deg,#215b57ed var(--charge,0%),#041822d9 0); }
+.act.ult { grid-column: 1 / -1; min-height: 38px; padding: 4px 10px; font-size: 11px; border-radius: 11px; background: linear-gradient(90deg,#215b57ed var(--charge,0%),#041822d9 0); }
 .act.ult.ready .ico { color: #322713; }
+#muteBtn.muted { opacity: .5; color: #94a3b8; }
 #mapTag { border-color: #c49f6385; background: #051a22c9; }
 #joyBase { background: radial-gradient(#0b455366,#041a24b0); border: var(--line); box-shadow: inset 0 0 0 6px #09222a85, inset 0 0 0 7px #d1ae673b; }
-@media (max-width: 380px) { .hud .pill,.hp-wrap { font-size: 10px; padding: 4px; } .hud .grp { gap: 3px; } .hp-bar { width: 13vw; } }
+@media (max-width: 480px) {
+  .hud { gap: 4px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+  .hud .grp { gap: 4px; }
+  .hud .pill, .hud .hp-wrap { font-size: 10.5px; padding: 3px 6px; gap: 4px; }
+  .hud .pill .ico { width: 13px; height: 13px; margin-right: 1px; }
+  .hud .hp-bar { width: clamp(38px, 12vw, 62px); height: 8px; }
+  .hud .icon-btn { min-width: 32px; width: 32px; height: 32px; padding: 0; font-size: 13px; }
+  .hud .icon-btn .ico { width: 16px; height: 16px; }
+}
 @media (orientation:landscape) and (max-height:540px) {
-  .act { min-height: 45px; }
-  .act.ult { min-height: 34px; }
-  .act.atk { min-height: 47px; }
-  #comboBadge { bottom: 160px; }
+  .actions { grid-template-columns: repeat(3,clamp(48px,11vw,60px)); gap: 5px; }
+  .act { min-height: 44px; }
+  .act.auto { min-height: 28px; font-size: 9.5px; }
+  .act.ult { min-height: 32px; }
+  .act.atk { min-height: 48px; }
+  #comboBadge { bottom: 165px; }
   #bossBar { width: min(270px,48vw); }
 }

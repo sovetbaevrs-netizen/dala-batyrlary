@@ -38,6 +38,7 @@
     xp: save.xp || 0,
     heroUp: save.heroUp || {},
     gfx: save.gfx || autoGfx(),
+    autoAtk: save.autoAtk !== false,
     screen: 'loading',
     lastReward: 0,
     lastXp: 0,
@@ -60,7 +61,7 @@
     try {
       localStorage.setItem('dala_nextgen_v1', JSON.stringify({
         heroId: HEROES[heroIdx].id, lang: LANGS[langIdx], unlockedLvl: state.unlockedLvl,
-        coins: state.coins, xp: state.xp, heroUp: state.heroUp, gfx: state.gfx,
+        coins: state.coins, xp: state.xp, heroUp: state.heroUp, gfx: state.gfx, autoAtk: state.autoAtk,
         music: SFX.prefs.music, sfx: SFX.prefs.sfx, vibro: SFX.prefs.vibro
       }));
     } catch (_) {}
@@ -251,20 +252,35 @@
       return;
     }
 
+    const flatRoad = a.id <= 10;
     const totalLen = isMenu ? 68 : length + 46;
     const centerX = isMenu ? 0 : length * 0.45;
+    const roadW = flatRoad ? 8.4 : 7.6;
 
-    // Photoscanned PBR ground road (Diffuse + NormalGL + Roughness)
+    // Photoscanned PBR ground road (Diffuse + NormalGL + Roughness) — completely level y = 0
     const roadPBR = AST.loadPBRSet(PBR_MAP[a.road] || PBR_MAP.road, Math.round(totalLen / 5.5), 2);
-    const roadGeo = new THREE.PlaneGeometry(totalLen, 7.6);
+    const roadGeo = new THREE.PlaneGeometry(totalLen, roadW);
     const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({
-      ...roadPBR, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 1.0, metalness: 0.02
+      ...roadPBR, normalScale: new THREE.Vector2(flatRoad ? 0.65 : 0.85, flatRoad ? 0.65 : 0.85), roughness: 1.0, metalness: 0.02
     }));
     road.rotation.x = -Math.PI / 2; road.position.set(centerX, 0, 0); road.receiveShadow = true;
     road.userData.disposable = true;
     worldGrp.add(road);
 
-    // Undulating surrounding steppe terrain with photoscanned PBR turf/sand/snow maps
+    // Subtle distance shoulder posts along the flat road (levels 1-10) so forward progress reads crisply
+    if (flatRoad && !isMenu) {
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x6b4d2e, roughness: 0.85 });
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xf4cf67, roughness: 0.35, metalness: 0.65 });
+      for (let mx = 8; mx < length; mx += 12) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.85, 8), postMat);
+        post.position.set(mx, 0.42, -roadW / 2 - 0.35); post.castShadow = true; post.userData.disposable = true;
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), capMat);
+        cap.position.set(mx, 0.92, -roadW / 2 - 0.35); cap.userData.disposable = true;
+        worldGrp.add(post, cap);
+      }
+    }
+
+    // Surrounding steppe terrain — flat near the road shoulder on levels 1-10, gentle hills farther out
     const turfPBR = AST.loadPBRSet(PBR_MAP[a.turf] || PBR_MAP.grass, Math.round(totalLen / 6.0), 6);
     const turfTint = a.turf === 'autumn' ? 0xc27834 : 0xffffff;
     [-1, 1].forEach(side => {
@@ -273,15 +289,16 @@
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const px = pos.getX(i), pz = pos.getZ(i);
-        const edge = Math.max(0, (side * pz + 18) / 38);
-        const wave = (Math.sin(px * 0.12) * 0.45 + Math.cos(pz * 0.25 + px * 0.08) * 0.35) * edge;
-        pos.setY(i, Math.max(-0.08, wave));
+        const distFromRoad = Math.max(0, (side * pz + (flatRoad ? 12 : 18)) / 38);
+        const amp = flatRoad ? 0.25 : 0.45;
+        const wave = (Math.sin(px * 0.12) * amp + Math.cos(pz * 0.25 + px * 0.08) * (amp * 0.7)) * distFromRoad;
+        pos.setY(i, Math.max(-0.04, flatRoad ? Math.max(0, wave) : wave));
       }
       geo.computeVertexNormals();
       const turf = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-        ...turfPBR, color: turfTint, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 1.0, metalness: 0.0
+        ...turfPBR, color: turfTint, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 1.0, metalness: 0.0
       }));
-      turf.position.set(centerX, -0.02, side * 24.4);
+      turf.position.set(centerX, -0.02, side * (roadW / 2 + 20.6));
       turf.receiveShadow = true;
       turf.userData.disposable = true;
       worldGrp.add(turf);
@@ -297,7 +314,7 @@
       for (const side of [-1, 1]) {
         for (let i = 0; i < totalLen * 5; i++) {
           const cx = centerX + (random() - .5) * totalLen;
-          const z = side * (3.62 + random() * 1.45);
+          const z = side * (roadW / 2 - 0.18 + random() * 1.45);
           for (let k = 0; k < 6; k++) {
             const x = cx + random() * .48, h = .09 + random() * .32;
             vertices.push(x-.036,-.055,z, x+.036,-.055,z, x+random()*.29-.08,h,z+.06);
@@ -319,7 +336,7 @@
     if (a.water) {
       const wMat = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.82, clearcoat: 0.85 });
       animWater = new THREE.Mesh(new THREE.PlaneGeometry(totalLen, 7.5), wMat);
-      animWater.rotation.x = -Math.PI / 2; animWater.position.set(centerX, 0.06, -9.2);
+      animWater.rotation.x = -Math.PI / 2; animWater.position.set(centerX, 0.06, -9.8);
       animWater.userData.disposable = true;
       worldGrp.add(animWater);
     }
@@ -353,7 +370,7 @@
       const mName = mtnNames[Math.abs(Math.round(mx)) % mtnNames.length];
       placeTasks.push(AST.createProp(mName, { scale: 6.2 + (Math.abs(mx) % 3) * 1.1, tint: a.time === 'night' ? 0x334155 : null }).then(m => {
         if (myTok !== sceneToken) return;
-        m.position.set(centerX - totalLen * 0.42 + mx, -0.35, -26 - (Math.abs(mx) % 4) * 2.5);
+        m.position.set(centerX - totalLen * 0.42 + mx, -0.35, -28 - (Math.abs(mx) % 4) * 2.5);
         m.rotation.y = (mx * 0.7) % (Math.PI * 2);
         worldGrp.add(m);
       }).catch(() => {}));
@@ -362,7 +379,7 @@
       const hName = hillNames[Math.abs(Math.round(hx)) % hillNames.length];
       placeTasks.push(AST.createProp(hName, { scale: 3.8 + (Math.abs(hx) % 2) * 0.9 }).then(h => {
         if (myTok !== sceneToken) return;
-        h.position.set(centerX - totalLen * 0.40 + hx, -0.2, -16 - (Math.abs(hx) % 3) * 1.8);
+        h.position.set(centerX - totalLen * 0.40 + hx, -0.2, -18 - (Math.abs(hx) % 3) * 1.8);
         h.rotation.y = (hx * 0.4) % (Math.PI * 2);
         worldGrp.add(h);
       }).catch(() => {}));
@@ -371,17 +388,17 @@
     // Real GLB midground landmarks (trees, rocks, towers, banners, barrels, crates, torches, chests)
     const startX = isMenu ? -16 : -5;
     const endX = isMenu ? 18 : length + 4;
-    const step = isMenu ? 5.8 : 6.4;
+    const step = isMenu ? 5.8 : (flatRoad ? 7.8 : 6.4);
     let idx = 0;
     for (let lx = startX; lx < endX; lx += step, idx++) {
       if (isMenu && Math.abs(lx) < 4.8) continue;
       const phase = idx;
       const pName = a.props[phase % a.props.length];
       const isBanner = pName.startsWith('banner_');
-      const pz = (isBanner ? -7.8 : -5.6) - (idx % 3) * 1.9;
+      const pz = (isBanner ? -8.6 : flatRoad ? -7.2 : -5.6) - (idx % 3) * 1.9;
       const isTree = pName.startsWith('trees_');
       const isTower = pName.startsWith('tower_') || pName.startsWith('wall_');
-      const scVal = isTree ? 1.8 + (idx % 3) * 0.35 : isTower ? 1.85 : isBanner ? 0.62 : pName.startsWith('rock_') ? 2.1 + (idx % 2) * 0.7 : 1.1;
+      const scVal = isTree ? 1.8 + (idx % 3) * 0.35 : isTower ? 1.85 : isBanner ? 0.62 : pName.startsWith('rock_') ? 2.1 + (idx % 2) * 0.7 : 0.95;
       const tint = (a.turf === 'autumn' && isTree) ? 0xd97706 : (a.turf === 'snow' && isTree) ? 0xdbeafe : null;
       placeTasks.push(AST.createProp(pName, { scale: scVal, tint, tintStrength: 0.42 }).then(obj => {
         if (myTok !== sceneToken) return;
@@ -504,12 +521,32 @@
   // ===========================================================================
   //  GAMEPLAY STATE (COMBAT, 20 ENEMY AI TYPES, VFX & CINEMATIC CAMERAS)
   // ===========================================================================
-  let player = null, enemies = [], projectiles = [], particles = [], floatTexts = [];
+  let player = null, enemies = [], projectiles = [], particles = [], floatTexts = [], pickups = [];
   let spawnCd = 0, levelLen = 52, time = 0, camX = 0, camZ = 10, camY = 4, shake = 0, hitstop = 0;
   let camMode = 'menu', camTimer = 0, critZoom = 0, victoryOrbit = 0;
   let runCoins = 0, runKills = 0, maxCombo = 0, boss = null, bossSpawned = false;
   const joy = { active: false, id: null, x: 0, y: 0 };
   const keys = {};
+
+  function findNearestEnemy(maxDist) {
+    if (!player) return null;
+    let best = null, bestD = maxDist;
+    for (const e of enemies) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - player.x, (e.z - player.z) * 1.15);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    return best;
+  }
+
+  function spawnHealOrb(x, z) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softGlowTex, color: 0x34d399, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    m.scale.set(0.85, 0.85, 1); m.position.set(x, 0.65, z);
+    vfxGrp.add(m);
+    pickups.push({ m, x, z, phase: Math.random() * 6, life: 12 });
+  }
 
   function spawnSpark(x, y, z, col, count = 12, spd = 5) {
     if (state.gfx === 'LOW') count = Math.ceil(count / 2);
@@ -589,22 +626,27 @@
       runCoins += e.spec.coin + state.selectedLvl * 2;
       player.ult = Math.min(100, player.ult + (e.isBoss ? 48 : 16));
       spawnSpark(e.x, 1.1, e.z, e.isBoss ? 0xfde047 : 0xc084fc, e.isBoss ? 28 : 14, 7);
+      if (e.isBoss || (player.hp < player.maxHp * 0.78 && (runKills % 4 === 0 || Math.random() < 0.25))) spawnHealOrb(e.x, e.z);
     } else if (e.state !== 'slam' && e.state !== 'block' && !e.isBoss) {
       e.rig.anim.play(['Hit_A', 'Hit_B'], { once: true, fade: 0.08 });
       e.stateTimer = 0.25; e.state = 'hurt';
     }
   }
 
-  function doAttack() {
+  function doAttack(isAuto = false) {
     if (!player || state.screen !== 'play' || player.atkCd > 0) return;
     const h = curHero();
+    // Smart auto-aim: turn toward nearest threatening enemy so smartphone taps & auto-attacks always connect
+    const aim = findNearestEnemy(h.weaponType === 'bow' ? 10.5 : 3.6);
+    if (aim && Math.abs(aim.x - player.x) > 0.12) player.face = aim.x >= player.x ? 1 : -1;
     player.combo = (player.combo % 3) + 1;
     if (player.combo > maxCombo) maxCombo = player.combo;
     player.comboTimer = 0.95;
     const fin = player.combo === 3;
     const isCrit = fin || Math.random() < 0.24;
     player.atkCd = fin ? 0.36 : 0.22;
-    SFX.slash(fin);
+    player.autoCd = time + (fin ? 0.44 : 0.28);
+    if (!isAuto) SFX.slash(fin); else SFX.slash(false);
 
     // Real skeletal attack animation per weapon type & combo step!
     if (h.weaponType === 'bow') {
@@ -648,7 +690,7 @@
     for (const e of enemies) {
       if (e.dead) continue;
       const dx = e.x - player.x, dz = Math.abs(e.z - player.z);
-      if (Math.abs(dx) <= h.range + (e.isBoss ? 1.4 : 0.65) && dz < 1.9 && dx * player.face >= -1.0) {
+      if (Math.abs(dx) <= h.range + (e.isBoss ? 1.4 : 0.65) && dz < 2.0 && dx * player.face >= -1.0) {
         const dmg = Math.round(h.dmg * (fin ? 1.95 : isCrit ? 1.45 : 1));
         damageEnemy(e, dmg, fin ? 1.4 : 0.5, fin ? t('smash') : isCrit ? `${t('crit')} -${dmg}` : '');
         hit = true;
@@ -671,7 +713,7 @@
   }
   function doDodge() {
     if (!player || player.dodgeCd > 0 || state.screen !== 'play') return;
-    player.dodgeCd = 0.9; player.invuln = 0.44; player.dodgeVel = player.face * 11.5;
+    player.dodgeCd = 0.85; player.invuln = 0.52; player.dodgeVel = player.face * 12.0;
     player.rig.anim.play(['Dodge_Forward', 'Dodge_Backward'], { once: true, fade: 0.06, speed: 1.35 });
     SFX.dodge(); spawnDust(player.x, player.z); spawnSpark(player.x, 0.4, player.z, 0xfde68a, 8, 3);
   }
@@ -716,7 +758,15 @@
     document.getElementById('ddgLbl').textContent = t('dodge');
     document.getElementById('blkLbl').textContent = t('block');
     document.getElementById('ultLbl').textContent = t('ult');
+    updateAutoBtn();
     updateHeroCard();
+  }
+
+  function updateAutoBtn() {
+    const b = document.getElementById('autoBtn');
+    const l = document.getElementById('autoLbl');
+    if (b) b.classList.toggle('on', !!state.autoAtk);
+    if (l) l.textContent = state.autoAtk ? t('autoOn') : t('autoOff');
   }
 
   function updateArenaLabel() {
@@ -787,7 +837,7 @@
   function openMenu() {
     state.screen = 'menu'; camMode = 'menu';
     clearGroup(entityGrp); clearGroup(vfxGrp);
-    enemies = []; projectiles = []; particles = []; floatTexts = []; boss = null; bossSpawned = false;
+    enemies = []; projectiles = []; particles = []; floatTexts = []; pickups = []; boss = null; bossSpawned = false;
     ['gameHud','mapTag','progTrack','joystick','actBar','bossBar','comboBadge','endOverlay'].forEach(i => document.getElementById(i).classList.add('hidden'));
     document.getElementById('menuOverlay').classList.remove('hidden');
     menuGrp.visible = true;
@@ -809,12 +859,14 @@
     camera.clearViewOffset();
     player = null;
     clearGroup(entityGrp); clearGroup(vfxGrp);
-    enemies = []; projectiles = []; particles = []; floatTexts = []; boss = null; bossSpawned = false;
-    levelLen = 46 + lvl * 5;
+    enemies = []; projectiles = []; particles = []; floatTexts = []; pickups = []; boss = null; bossSpawned = false;
+    levelLen = lvl <= 10 ? Math.round(40 + lvl * 4.5) : 46 + lvl * 5;
     document.getElementById('menuOverlay').classList.add('hidden');
     document.getElementById('endOverlay').classList.add('hidden');
     document.getElementById('lvlBadge').textContent = `${t('heroLvl')} ${lvl}`;
     document.getElementById('mapTag').textContent = arenaName(curArena());
+    const mb = document.getElementById('muteBtn'); if (mb) mb.classList.toggle('muted', !SFX.prefs.music);
+    updateAutoBtn();
     ['gameHud','mapTag','progTrack'].forEach(i => document.getElementById(i).classList.remove('hidden'));
     document.getElementById('bossBar').classList.add('hidden');
 
@@ -1108,6 +1160,27 @@
         if (shake > 0.02) shake *= 0.84; else shake = 0;
         if (critZoom > 0) critZoom = Math.max(0, critZoom - dt);
 
+        // Smart mobile Auto-Attack: smoothly engage nearest enemy in weapon reach when not blocking
+        if (state.autoAtk && !player.block && player.atkCd <= 0 && time >= (player.autoCd || 0)) {
+          const tgt = findNearestEnemy(h.weaponType === 'bow' ? 8.8 : (h.range + 0.35));
+          if (tgt) doAttack(true);
+        }
+
+        // Bobbing emerald healing orbs (dropped by defeated enemies)
+        pickups.forEach(pk => {
+          pk.life -= dt; pk.phase += dt * 4;
+          pk.m.position.y = 0.6 + Math.sin(pk.phase) * 0.16;
+          if (Math.hypot(player.x - pk.x, player.z - pk.z) < 1.5) {
+            const heal = Math.round(player.maxHp * 0.18);
+            player.hp = Math.min(player.maxHp, player.hp + heal);
+            addFloatText(player.x, 2.3, player.z, `+${heal} HP`, '#6ee7b7', true);
+            spawnSpark(pk.x, 0.8, pk.z, 0x34d399, 12, 4);
+            SFX.levelUp(); pk.life = 0;
+          }
+          if (pk.life <= 0) vfxGrp.remove(pk.m);
+        });
+        pickups = pickups.filter(pk => pk.life > 0);
+
         // Smooth player skeletal animation states
         player.rig.root.position.set(player.x, player.y, player.z);
         player.rig.root.rotation.y += ((player.face > 0 ? Math.PI / 2 : -Math.PI / 2) - player.rig.root.rotation.y) * Math.min(1, dt * 15);
@@ -1250,7 +1323,18 @@
   document.getElementById('chkSfx').onchange = e => { SFX.prefs.sfx = e.target.checked; persist(); };
   document.getElementById('chkVibro').onchange = e => { SFX.prefs.vibro = e.target.checked; persist(); };
 
-  document.getElementById('atkBtn').addEventListener('pointerdown', e => { e.preventDefault(); doAttack(); });
+  document.getElementById('atkBtn').addEventListener('pointerdown', e => { e.preventDefault(); doAttack(false); });
+  document.getElementById('autoBtn').addEventListener('pointerdown', e => {
+    e.preventDefault(); SFX.ui();
+    state.autoAtk = !state.autoAtk; persist(); updateAutoBtn();
+  });
+  document.getElementById('muteBtn').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    SFX.prefs.music = !SFX.prefs.music; persist();
+    e.currentTarget.classList.toggle('muted', !SFX.prefs.music);
+    if (!SFX.prefs.music) SFX.playMusic('none');
+    else SFX.playMusic(curArena().boss ? 'boss' : 'battle');
+  });
   document.getElementById('jmpBtn').addEventListener('pointerdown', e => { e.preventDefault(); doJump(); });
   document.getElementById('ddgBtn').addEventListener('pointerdown', e => { e.preventDefault(); doDodge(); });
   document.getElementById('ultBtn').addEventListener('pointerdown', e => { e.preventDefault(); doUlt(); });
@@ -1271,10 +1355,11 @@
     keys[e.code] = true;
     if (state.screen === 'play') {
       if (e.code === 'Space') doJump();
-      if (e.code === 'KeyJ' || e.code === 'Enter') doAttack();
+      if (e.code === 'KeyJ' || e.code === 'Enter') doAttack(false);
       if (e.code === 'KeyK') doDodge();
       if (e.code === 'ShiftLeft' || e.code === 'KeyL') { if (player) player.block = true; }
       if (e.code === 'KeyE') doUlt();
+      if (e.code === 'KeyQ') { state.autoAtk = !state.autoAtk; persist(); updateAutoBtn(); }
     }
   });
   window.addEventListener('keyup', e => {
@@ -1283,12 +1368,14 @@
   });
 
   (() => {
-    const base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob'), MAX = 44;
+    const base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob'), MAX = 48;
     const move = e => {
       const r = base.getBoundingClientRect();
       let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-      const d = Math.hypot(dx, dy); if (d > MAX) { dx = dx / d * MAX; dy = dy / d * MAX; }
-      joy.x = dx / MAX; joy.y = dy / MAX;
+      const d = Math.hypot(dx, dy);
+      if (d > MAX) { dx = dx / d * MAX; dy = dy / d * MAX; }
+      joy.x = d < 4 ? 0 : dx / MAX;
+      joy.y = d < 4 ? 0 : dy / MAX;
       knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
     };
     const end = e => { if (joy.id !== e.pointerId) return; joy.active = false; joy.id = null; joy.x = 0; joy.y = 0; knob.style.transform = 'translate(-50%, -50%)'; };
