@@ -162,27 +162,47 @@
     }
   }
 
+  const PBR_MAP = {
+    road:   'assets/textures/pbr/park_dirt',
+    grass:  'assets/textures/pbr/leafy_grass',
+    sand:   'assets/textures/pbr/sand_02',
+    snow:   'assets/textures/pbr/snow_02',
+    autumn: 'assets/textures/pbr/park_dirt',
+    stone:  'assets/textures/pbr/rocky_terrain_02'
+  };
+
   function buildSkyDome(a) {
     if (skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.dispose(); }
-    const c = document.createElement('canvas'); c.width = 4; c.height = 256;
-    const ctx = c.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0.0, '#' + a.skyT.toString(16).padStart(6, '0'));
-    g.addColorStop(0.46, '#' + a.skyM.toString(16).padStart(6, '0'));
-    g.addColorStop(0.64, '#' + a.skyB.toString(16).padStart(6, '0'));
-    g.addColorStop(1.0, '#' + a.fog.toString(16).padStart(6, '0'));
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 256);
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    skyMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(140, 20, 14),
-      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
-    );
-    scene.add(skyMesh);
+    if (a.time === 'sunset' || a.id === 1) {
+      const skyTex = AST.loadTex('assets/textures/pbr/sky_belfast_sunset.jpg', 1, 1, true);
+      skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping;
+      skyTex.mapping = THREE.EquirectangularReflectionMapping;
+      skyMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(140, 24, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+      );
+      scene.add(skyMesh);
+    } else {
+      const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.0, '#' + a.skyT.toString(16).padStart(6, '0'));
+      g.addColorStop(0.46, '#' + a.skyM.toString(16).padStart(6, '0'));
+      g.addColorStop(0.64, '#' + a.skyB.toString(16).padStart(6, '0'));
+      g.addColorStop(1.0, '#' + a.fog.toString(16).padStart(6, '0'));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      skyMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(140, 20, 14),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+      );
+      scene.add(skyMesh);
+    }
 
     if (scene.environment) scene.environment.dispose();
     scene.environment = AST.envMapFromSky(renderer, a.skyT, a.skyM, a.fog);
-    scene.fog = new THREE.FogExp2(a.fog, a.time === 'fog' ? 0.017 : a.time === 'night' ? 0.011 : 0.0085);
+    scene.fog = new THREE.FogExp2(a.fog, a.time === 'fog' ? 0.017 : a.time === 'night' ? 0.011 : 0.0082);
 
     hemiLight.color.setHex(a.skyM);
     hemiLight.groundColor.setHex(a.time === 'night' ? 0x1e293b : 0x5c462b);
@@ -192,7 +212,7 @@
     rimLight.color.setHex(a.time === 'sunset' ? 0xfdba74 : a.time === 'night' ? 0x60a5fa : 0xbae6fd);
   }
 
-  // Build real GLB-populated living arena with seamless painted ground (zero checkerboard!)
+  // Build real GLB-populated living arena with Poly Haven CC0 photoscanned PBR ground (zero checkerboard!)
   async function buildArena(a, length = 54, isMenu = false) {
     const myTok = ++sceneToken;
     clearGroup(worldGrp);
@@ -202,16 +222,19 @@
     const totalLen = isMenu ? 68 : length + 46;
     const centerX = isMenu ? 0 : length * 0.45;
 
-    // Hand-painted seamless ground road
-    const roadTex = AST.loadTex(TEX_MAP[a.road], Math.round(totalLen / 5.5), 2);
+    // Photoscanned PBR ground road (Diffuse + NormalGL + Roughness)
+    const roadPBR = AST.loadPBRSet(PBR_MAP[a.road] || PBR_MAP.road, Math.round(totalLen / 5.5), 2);
     const roadGeo = new THREE.PlaneGeometry(totalLen, 7.6);
-    const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.94, metalness: 0.02 }));
+    const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({
+      ...roadPBR, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 1.0, metalness: 0.02
+    }));
     road.rotation.x = -Math.PI / 2; road.position.set(centerX, 0, 0); road.receiveShadow = true;
     road.userData.disposable = true;
     worldGrp.add(road);
 
-    // Undulating surrounding steppe terrain with hand-painted turf/sand/snow texture
-    const turfTex = AST.loadTex(TEX_MAP[a.turf], Math.round(totalLen / 6.5), 6);
+    // Undulating surrounding steppe terrain with photoscanned PBR turf/sand/snow maps
+    const turfPBR = AST.loadPBRSet(PBR_MAP[a.turf] || PBR_MAP.grass, Math.round(totalLen / 6.0), 6);
+    const turfTint = a.turf === 'autumn' ? 0xc27834 : 0xffffff;
     [-1, 1].forEach(side => {
       const geo = new THREE.PlaneGeometry(totalLen, 42, 48, 8);
       geo.rotateX(-Math.PI / 2);
@@ -223,7 +246,9 @@
         pos.setY(i, Math.max(-0.08, wave));
       }
       geo.computeVertexNormals();
-      const turf = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.96, metalness: 0.0 }));
+      const turf = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+        ...turfPBR, color: turfTint, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 1.0, metalness: 0.0
+      }));
       turf.position.set(centerX, -0.02, side * 24.4);
       turf.receiveShadow = true;
       turf.userData.disposable = true;
@@ -380,9 +405,10 @@
     clearGroup(menuGrp);
     const h = curHero();
     // Carved stone/gold ring pedestal (real GLB pillar base accent + glowing gold ring)
+    const pedPBR = AST.loadPBRSet('assets/textures/pbr/rocky_terrain_02', 2, 1);
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.55, 1.82, 0.28, 32),
-      new THREE.MeshStandardMaterial({ map: AST.loadTex('assets/textures/ground_stone.png', 2, 1), roughness: 0.45, metalness: 0.4 })
+      new THREE.MeshStandardMaterial({ ...pedPBR, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.75, metalness: 0.25 })
     );
     base.position.y = 0.14; base.receiveShadow = true; base.castShadow = true; base.userData.disposable = true;
     const rim = new THREE.Mesh(

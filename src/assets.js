@@ -16,15 +16,23 @@ window.DALA_ASSETS = (() => {
     return p;
   }
 
-  function loadTex(url, repeatX = 1, repeatY = 1) {
-    const key = `${url}|${repeatX}|${repeatY}`;
+  function loadTex(url, repeatX = 1, repeatY = 1, isColor = true) {
+    const key = `${url}|${repeatX}|${repeatY}|${isColor ? 1 : 0}`;
     if (texCache.has(key)) return texCache.get(key);
     const t = texLoader.load(url);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeatX, repeatY);
-    t.encoding = THREE.sRGBEncoding;
+    t.encoding = isColor ? THREE.sRGBEncoding : THREE.LinearEncoding;
     texCache.set(key, t);
     return t;
+  }
+
+  function loadPBRSet(prefix, repeatX = 1, repeatY = 1) {
+    return {
+      map: loadTex(`${prefix}_col.jpg`, repeatX, repeatY, true),
+      normalMap: loadTex(`${prefix}_nor.jpg`, repeatX, repeatY, false),
+      roughnessMap: loadTex(`${prefix}_rough.jpg`, repeatX, repeatY, false)
+    };
   }
 
   function envMapFromSky(renderer, topHex, midHex, gndHex) {
@@ -286,7 +294,7 @@ window.DALA_ASSETS = (() => {
   }
 
   return {
-    loadGLTF, loadTex, envMapFromSky,
+    loadGLTF, loadTex, loadPBRSet, envMapFromSky,
     createCharacter, createProp, createAnimal, preloadBatch
   };
 })();

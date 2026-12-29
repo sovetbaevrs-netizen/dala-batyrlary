@@ -21,8 +21,17 @@ All 3D models, weapons, props, and environment pieces bundled inside `assets/` a
 - **Horse.glb** & **Stork.glb** (`assets/models/animals/`)
   - Author: **Mirada** from the **ro.me** interactive film (`http://www.ro.me`), distributed in the official `mrdoob/three.js` repository (`examples/models/gltf/`).
 
+## CC0 1.0 — Poly Haven (photoscanned PBR textures & sky)
+- Source: `https://polyhaven.com/` (CC0 Public Domain, no attribution required; downsampled to 512 px / 1024×512 JPEG for mobile WebGL)
+  - `assets/textures/pbr/park_dirt_{col,nor,rough}.jpg`
+  - `assets/textures/pbr/leafy_grass_{col,nor,rough}.jpg`
+  - `assets/textures/pbr/rocky_terrain_02_{col,nor,rough}.jpg`
+  - `assets/textures/pbr/sand_02_{col,nor,rough}.jpg`
+  - `assets/textures/pbr/snow_02_{col,nor,rough}.jpg`
+  - `assets/textures/pbr/sky_belfast_sunset.jpg`
+
 ## Project-owned generated textures & sprites
-- `assets/textures/ground_*.png` — seamless painted ground textures generated procedurally for this project.
+- `assets/textures/ground_*.png` — seamless painted fallback ground textures generated procedurally for this project.
 - `assets/particles/soft_glow.png` — radial particle sprite generated for this project.
 
 ## Historical Note
