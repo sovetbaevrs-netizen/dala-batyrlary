@@ -134,91 +134,6 @@
     .act.blk { border-color: #a78bfa; }
     .act:active { transform: scale(0.91); }
 
-    /* Menu Overlay */
-    #menuOverlay {
-      position: fixed; inset: 0; z-index: 20;
-      display: flex; flex-direction: column; justify-content: space-between;
-      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-      pointer-events: none;
-    }
-    #menuOverlay button, #menuOverlay .interactive { pointer-events: auto; }
-    .menu-top { display: flex; flex-direction: column; gap: 4px; align-items: center; }
-    .top-bar { width: 100%; max-width: 580px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .title-box { text-align: center; }
-    .title-box h1 {
-      font-size: clamp(22px, 5.4vw, 32px); font-weight: 900; color: var(--gold); letter-spacing: 1.2px;
-      text-shadow: 0 3px 0 #45210a, 0 4px 16px rgba(0,0,0,0.92), 0 0 24px rgba(244,207,103,0.45); line-height: 1.05;
-    }
-    .title-box p { font-size: 11px; font-weight: 700; color: #fff8e7; text-shadow: 0 2px 8px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.95); }
-    .hint-spin { font-size: 10px; font-weight: 800; color: #fef3c7; text-shadow: 0 2px 6px rgba(0,0,0,0.95); }
-
-    .car-arrows { width: 100%; max-width: 620px; margin: 0 auto; display: flex; justify-content: space-between; pointer-events: none; }
-    .car-arrow {
-      width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--gold);
-      background: var(--navy-card); color: var(--gold); font-size: 20px; font-weight: 900;
-      cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 18px rgba(0,0,0,0.45);
-    }
-    .car-arrow:active { transform: scale(0.9); }
-
-    .menu-bottom {
-      width: 100%; max-width: 470px; margin: 0 auto;
-      background: linear-gradient(180deg, rgba(10,20,38,0.72), rgba(7,14,28,0.92));
-      border: 1px solid rgba(244,207,103,0.42); border-radius: 20px;
-      padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
-      backdrop-filter: blur(12px); box-shadow: 0 14px 40px rgba(0,0,0,0.6);
-    }
-    .hero-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .hero-head b { font-size: 15px; color: var(--gold); }
-    .rarity {
-      font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
-      text-transform: uppercase; letter-spacing: 0.4px;
-    }
-    .rarity[data-r="legendary"] { background: rgba(244,207,103,0.22); color: #fde047; border: 1px solid #f4cf67; }
-    .rarity[data-r="epic"] { background: rgba(168,85,247,0.22); color: #e9d5ff; border: 1px solid #c084fc; }
-    .rarity[data-r="rare"] { background: rgba(20,184,166,0.22); color: #99f6e4; border: 1px solid #2dd4bf; }
-    .wtag { font-size: 10px; font-weight: 700; color: #bae6fd; background: rgba(14,165,233,0.18); border: 1px solid rgba(56,189,248,0.35); padding: 2px 8px; border-radius: 999px; }
-
-    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .st-box { font-size: 10px; font-weight: 700; color: #cbd5e1; }
-    .st-bar { height: 6px; background: rgba(15,23,42,0.85); border-radius: 999px; overflow: hidden; margin-top: 2px; }
-    .st-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--turq)); transition: width 0.25s; }
-
-    .levels { display: flex; gap: 6px; overflow-x: auto; padding: 2px 1px; scroll-snap-type: x mandatory; scrollbar-width: none; }
-    .levels::-webkit-scrollbar { display: none; }
-    .lvl-btn {
-      flex: 0 0 46px; height: 36px; border-radius: 10px; border: 1px solid #334155;
-      background: rgba(16,28,50,0.92); color: var(--sand); font-weight: 800; font-size: 12px;
-      cursor: pointer; scroll-snap-align: center;
-    }
-    .lvl-btn.active { background: linear-gradient(135deg, #fde047, #b67b26); color: #0b1322; border-color: #fef3c7; }
-    .lvl-btn.boss { flex: 0 0 54px; border-color: #ef4444; color: #fecaca; background: rgba(69,16,24,0.88); }
-    .lvl-btn:disabled { opacity: 0.35; }
-
-    .row-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-    .btn-main {
-      width: 100%; min-height: 44px; padding: 10px; border-radius: 14px; border: none;
-      background: linear-gradient(135deg, #fde047, #f4cf67 45%, #b67b26); color: #0a1426;
-      font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 4px 20px rgba(244,207,103,0.42);
-    }
-    .btn-main:active { transform: scale(0.97); }
-    .btn-sec {
-      width: 100%; min-height: 36px; padding: 7px 5px; border-radius: 10px;
-      border: 1px solid rgba(244,207,103,0.32); background: rgba(16,28,50,0.88);
-      color: var(--sand); font-weight: 700; font-size: 11px; cursor: pointer;
-    }
-    .btn-sec.gold { border-color: var(--gold); color: var(--gold); }
-
-    @media (orientation: landscape) and (max-height: 540px) {
-      #menuOverlay { display: grid; grid-template-columns: 1fr 310px; grid-template-rows: auto 1fr; gap: 6px; }
-      .menu-top { grid-column: 1; grid-row: 1; align-items: flex-start; }
-      .title-box { text-align: left; }
-      .title-box h1 { font-size: 19px; }
-      .car-arrows { grid-column: 1; grid-row: 2; align-self: center; max-width: none; width: 100%; padding: 0 16px; margin: 0; }
-      .menu-bottom { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
-      #bossBar { top: max(40px, calc(env(safe-area-inset-top) + 34px)); width: min(270px, 48vw); padding: 4px 10px; }
-      #mapTag { top: max(6px, env(safe-area-inset-top)); font-size: 10px; padding: 2px 10px; }
-    }
-
     /* Modals */
     .overlay-modal {
       position: fixed; inset: 0; z-index: 30;
@@ -239,6 +154,7 @@
     select { background: #162845; color: var(--sand); border: 1px solid var(--gold); border-radius: 8px; padding: 5px 8px; font-weight: 700; }
     .hidden { display: none !important; }
   </style>
+  <link rel="stylesheet" href="src/steppe.css">
 </head>
 <body>
   <canvas id="cv"></canvas>
@@ -256,8 +172,8 @@
       <span class="pill" id="lvlBadge">УР. 1</span>
     </div>
     <div class="grp">
-      <span class="pill" style="color:#5eead4">🏁 <b id="progTxt">0%</b></span>
-      <span class="pill" style="color:#f4cf67">$<b id="coinTxt">0</b></span>
+      <span class="pill" style="color:#5eead4"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 22V3m0 1c5-5 9 4 15-1v10c-6 5-10-4-15 1"/></svg> <b id="progTxt">0%</b></span>
+      <span class="pill" style="color:#f4cf67"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6l4 6-4 6-4-6z"/></svg><b id="coinTxt">0</b></span>
       <button class="icon-btn" id="toMenuBtn">☰</button>
     </div>
   </div>
@@ -273,37 +189,41 @@
   <!-- Controls -->
   <div id="joystick" class="hidden"><div id="joyBase"><div id="joyKnob"></div></div></div>
   <div class="actions hidden" id="actBar">
-    <button class="act ult" id="ultBtn"><span>⚡</span><span id="ultLbl">УЛЬТА</span> <b id="ultTxt">0%</b></button>
-    <button class="act blk" id="blkBtn"><span class="emo">🛡️</span><span id="blkLbl">БЛОК</span></button>
-    <button class="act ddg" id="ddgBtn"><span class="emo">💨</span><span id="ddgLbl">РЫВОК</span></button>
-    <button class="act jmp" id="jmpBtn"><span class="emo">⤴</span><span id="jmpLbl">ПРЫЖОК</span></button>
-    <button class="act atk" id="atkBtn" style="grid-column: span 2;"><span class="emo">⚔️</span><span id="atkLbl">УДАР</span></button>
+    <button class="act ult" id="ultBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M14 2L4 14h7l-1 8 10-12h-8z"/></svg><span id="ultLbl">УЛЬТА</span> <b id="ultTxt">0%</b></button>
+    <button class="act blk" id="blkBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM12 6v11"/></svg><span id="blkLbl">БЛОК</span></button>
+    <button class="act ddg" id="ddgBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 8h8M1 12h8M3 16h8m3-11 7 7-7 7m-3-10 3 3-3 3"/></svg><span id="ddgLbl">РЫВОК</span></button>
+    <button class="act jmp" id="jmpBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 18V3m-6 6 6-6 6 6M4 18v3h16v-3"/></svg><span id="jmpLbl">ПРЫЖОК</span></button>
+    <button class="act atk" id="atkBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 3l4 1 11 12-3 3L4 7z M14 20l6-6m-2 4 4 4 M20 3l-4 1-3 4 3 3 4-4zM8 13l-4 4 3 3 4-4M4 14l6 6m-4-2-4 4"/></svg><span id="atkLbl">УДАР</span></button>
   </div>
 
   <!-- Menu Overlay -->
-  <div id="menuOverlay">
+  <div id="menuOverlay" class="hidden">
     <div class="menu-top">
       <div class="top-bar">
-        <span class="pill" style="color:#f4cf67">🪙 $<b id="menuCoins">180</b></span>
+        <span class="pill" style="color:#f4cf67"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6l4 6-4 6-4-6z"/></svg><b id="menuCoins">180</b></span>
         <div class="grp">
-          <button class="icon-btn" id="zoomBtn" title="Камера">🔍</button>
-          <button class="icon-btn" id="setBtn" title="Настройки">⚙️</button>
+          <button class="icon-btn" id="zoomBtn" title="Камера"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M17 17l5 5M6 10h8m-4-4v8M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg></button>
+          <button class="icon-btn" id="setBtn" title="Настройки"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2M14 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></svg></button>
           <button class="icon-btn" id="langBtn">RU</button>
         </div>
       </div>
       <div class="title-box">
         <h1 id="tTitle">ДАЛА БАТЫРЛАРЫ</h1>
-        <p id="tSubtitle">Степной эпос · 3D Beat ’em Up</p>
+        <svg class="crest" viewBox="0 0 244 22" aria-hidden="true">
+          <path id="horn" d="M0 11h68l5-4 5 4h16c-9 0-10-9-3-9s5 8 1 5M78 11h16c-9 0-10 9-3 9s5-8 1-5M94 11c11 0 9-8 17-8 5 0 5 7 0 6M94 11c11 0 9 8 17 8 5 0 5-7 0-6"/>
+          <use href="#horn" transform="translate(244 0) scale(-1 1)"/><path d="M116 11l6-8 6 8-6 8z" fill="currentColor"/>
+        </svg>
         <div class="hint-spin" id="tSpinHint">⟲ Крути батыра пальцем · ◀ ▶ смена</div>
       </div>
     </div>
 
     <div class="car-arrows">
-      <button class="car-arrow" id="carPrev">◀</button>
-      <button class="car-arrow" id="carNext">▶</button>
+      <button class="car-arrow" id="carPrev"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <button class="car-arrow" id="carNext"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button>
     </div>
 
     <div class="menu-bottom interactive">
+      <div class="count" id="heroCount"></div>
       <div class="orn-bar"></div>
       <div class="hero-head">
         <div>
@@ -320,12 +240,13 @@
         <div class="st-box"><span id="lblDmg">СИЛА</span> <b id="stDmgN">30</b><div class="st-bar"><div class="st-fill" id="stDmg"></div></div></div>
         <div class="st-box"><span id="lblSpd">СКОР.</span> <b id="stSpdN">4.0</b><div class="st-bar"><div class="st-fill" id="stSpd"></div></div></div>
       </div>
+      <div class="arena"><span id="arenaLabel"></span><b id="arenaName"></b></div>
       <div class="levels" id="levelGrid"></div>
-      <button class="btn-main" id="playBtn">⚔️ В БОЙ — Арена 1</button>
+      <button class="btn-main" id="playBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 3l4 1 11 12-3 3L4 7z M14 20l6-6m-2 4 4 4 M20 3l-4 1-3 4 3 3 4-4zM8 13l-4 4 3 3 4-4M4 14l6 6m-4-2-4 4"/></svg><span id="playBtnText"></span></button>
       <div class="row-btns">
-        <button class="btn-sec" id="upgBtn">⬆ Улучшить ($110)</button>
-        <button class="btn-sec" id="bioBtn">📜 История</button>
-        <button class="btn-sec gold" id="freeCoinBtn">▶ +$150 монет</button>
+        <button class="btn-sec" id="upgBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 13l7-7 7 7M5 20l7-7 7 7"/></svg><span id="upgBtnText"></span></button>
+        <button class="btn-sec" id="bioBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 6C9 4 5 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-3-1-7-1-10 1v14"/></svg><span id="bioBtnText"></span></button>
+        <button class="btn-sec gold" id="freeCoinBtn"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg><span id="freeCoinBtnText"></span></button>
       </div>
     </div>
   </div>
@@ -368,7 +289,7 @@
   </div>
 
   <!-- Loading Overlay -->
-  <div class="overlay-modal" id="loadOverlay" style="z-index:50;background:radial-gradient(circle at center,#122645,#071020);">
+  <div class="overlay-modal" id="loadOverlay" style="z-index:50">
     <div class="modal-card" style="border-color:var(--gold);gap:14px;">
       <div class="orn-bar"></div>
       <h2 style="color:var(--gold);font-size:24px;letter-spacing:1px;">ДАЛА БАТЫРЛАРЫ</h2>
@@ -385,6 +306,7 @@
   <script src="vendor/SkeletonUtils.js"></script>
   <script src="src/data.js"></script>
   <script src="src/audio.js"></script>
+  <script src="src/batyrs.js"></script>
   <script src="src/assets.js"></script>
   <script src="src/game.js"></script>
 </body>

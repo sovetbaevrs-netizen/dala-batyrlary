@@ -34,5 +34,9 @@ All 3D models, weapons, props, and environment pieces bundled inside `assets/` a
 - `assets/textures/ground_*.png` — seamless painted fallback ground textures generated procedurally for this project.
 - `assets/particles/soft_glow.png` — radial particle sprite generated for this project.
 
+## Steppe edition
+- `src/batyrs.js` creates original procedural character and weapon meshes on adapted KayKit skeletons. These costumes are artistic interpretations.
+- `assets/textures/steppe.webp` is an AI-generated landscape made for this game.
+
 ## Historical Note
 The stylized fantasy character rigs adapted for historical Kazakh batyrs represent artistic game interpretations, **not** documentary historical portraits. Fantasy enemies (undead warriors, stone golems, bosses) are clearly distinguished from human steppe adversaries.

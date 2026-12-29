@@ -175,21 +175,14 @@ window.DALA_ASSETS = (() => {
     const gltf = await loadGLTF(spec.model);
     const wrap = new THREE.Group();
     const model = cloneModel(gltf, true);
-    // Hide KayKit's built-in simultaneous weapon/shield meshes so only the chosen GLB weapons appear!
-    const BUILTIN_PROPS = new Set([
-      '1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword',
-      '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug',
-      'Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff',
-      'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'
-    ]);
-    model.traverse(o => { if (BUILTIN_PROPS.has(o.name)) o.visible = false; });
-    prepShadows(model, true, true);
-    applyVisualStyle(model, {
-      stone: spec.stone,
-      bossMat: spec.bossMat,
-      tint: spec.tint,
-      tintStrength: spec.category === 'historical' ? 0.36 : 0.28
-    });
+    const human = !spec.category || spec.category === 'historical';
+    let clips = gltf.animations || [];
+    if (human) {
+      clips = DalaBatyrs.dress(model, spec, clips);
+    } else {
+      prepShadows(model, true, true);
+      applyVisualStyle(model, { stone: spec.stone, bossMat: spec.bossMat, tint: spec.tint, tintStrength: .28 });
+    }
     model.scale.setScalar(spec.scale || 1.0);
     wrap.add(model);
 
@@ -206,8 +199,8 @@ window.DALA_ASSETS = (() => {
     }
 
     // Attach real weapons/shields to real animated hand sockets!
-    const wepR = await attachWeapon(model, 'handslot.r', spec.handR, [0, 0, 0], [0, 0, 0], 1.0);
-    const wepL = await attachWeapon(model, 'handslot.l', spec.handL, [0, Math.PI, 0], [0, 0, 0], 1.0);
+    const wepR = human ? model.getObjectByName('handslotr') : await attachWeapon(model, 'handslot.r', spec.handR, [0, 0, 0], [0, 0, 0], 1.0);
+    const wepL = human ? model.getObjectByName('handslotl') : await attachWeapon(model, 'handslot.l', spec.handL, [0, Math.PI, 0], [0, 0, 0], 1.0);
 
     // Optional real animated Horse.glb mount for mounted steppe rider!
     let horseAnim = null, horseObj = null;
@@ -229,14 +222,15 @@ window.DALA_ASSETS = (() => {
       } catch (_) {}
     }
 
-    const anim = makeAnimator(model, gltf.animations || []);
+    const anim = makeAnimator(model, clips);
     anim.play(['Idle', 'Unarmed_Idle'], { fade: 0.05 });
 
     // Flash helper for impact feedback
     const origEmissive = [];
     model.traverse(o => {
-      if (o.isMesh && o.material && o.material.emissive) {
-        origEmissive.push({ m: o.material, c: o.material.emissive.getHex(), i: o.material.emissiveIntensity });
+      if (!o.isMesh || !o.visible) return;
+      for (const m of [].concat(o.material)) {
+        if (m?.emissive) origEmissive.push({m, c:m.emissive.getHex(), i:m.emissiveIntensity});
       }
     });
 
