@@ -3,140 +3,191 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>ДАЛА БАТЫРЛАРЫ — Battletoads Beat 'em Up</title>
+  <title>ДАЛА БАТЫРЛАРЫ 3D — Steppe Heroes</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body { height: 100%; background: #070a0f; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-    .app { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; background: #0b0f17; }
-    .hud {
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      padding: 10px 12px; background: rgba(7,10,16,0.92); border-bottom: 1px solid rgba(251,191,36,0.3);
-      font-size: 12px; font-weight: 800; z-index: 10;
+    html, body {
+      height: 100%; width: 100%; overflow: hidden;
+      background: #070a10; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .hp-wrap { display: flex; align-items: center; gap: 6px; }
-    .hp-bar { width: 80px; height: 11px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid rgba(244,63,94,0.55); }
-    .hp-fill { height: 100%; background: linear-gradient(90deg, #e11d48, #fb7185); width: 100%; transition: width 0.12s; }
-    .pill { background: #151c29; border: 1px solid rgba(251,191,36,0.28); padding: 3px 8px; border-radius: 999px; }
-    .stage-wrap { flex: 1; position: relative; min-height: 0; overflow: hidden; }
-    canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+    .app { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+    canvas#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-    /* Virtual Joystick for 2.5D belt-scroller (X + depth Z) */
-    #joystick { position: absolute; bottom: 18px; left: 14px; width: 122px; height: 122px; z-index: 12; touch-action: none; }
+    /* Top HUD (in-game) */
+    .hud {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 15;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+      background: linear-gradient(180deg, rgba(6,9,15,0.82), rgba(6,9,15,0));
+      pointer-events: none; font-size: 12px; font-weight: 800;
+    }
+    .hud > * { pointer-events: auto; }
+    .hp-wrap {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(10,14,22,0.72); border: 1px solid rgba(251,191,36,0.35);
+      padding: 4px 9px; border-radius: 999px; backdrop-filter: blur(6px);
+    }
+    .hp-bar { width: 78px; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid rgba(244,63,94,0.55); }
+    .hp-fill { height: 100%; background: linear-gradient(90deg, #e11d48, #fb7185); width: 100%; transition: width 0.12s; }
+    .pill {
+      background: rgba(10,14,22,0.72); border: 1px solid rgba(251,191,36,0.32);
+      padding: 4px 9px; border-radius: 999px; backdrop-filter: blur(6px); white-space: nowrap;
+    }
+    .icon-btn {
+      background: rgba(10,14,22,0.76); border: 1px solid rgba(251,191,36,0.35);
+      color: #fde68a; border-radius: 10px; padding: 5px 9px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Boss bar */
+    #bossBar {
+      position: absolute; top: max(78px, calc(env(safe-area-inset-top) + 70px)); left: 50%; transform: translateX(-50%);
+      width: min(350px, 86%); z-index: 14;
+      background: rgba(18,8,10,0.82); padding: 6px 12px; border-radius: 12px;
+      border: 1px solid rgba(239,68,68,0.68); backdrop-filter: blur(6px);
+    }
+    #bossFill { height: 9px; background: linear-gradient(90deg, #dc2626, #f59e0b, #fde047); border-radius: 999px; width: 100%; transition: width 0.1s; }
+
+    /* Map badge */
+    #mapTag {
+      position: absolute; top: max(48px, calc(env(safe-area-inset-top) + 42px)); left: 50%; transform: translateX(-50%); z-index: 12;
+      font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.9);
+      background: rgba(8,12,20,0.58); padding: 3px 11px; border-radius: 999px;
+      border: 1px solid rgba(251,191,36,0.28); pointer-events: none; white-space: nowrap;
+    }
+
+    /* Controls (in-game) */
+    #joystick {
+      position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 16px;
+      width: 126px; height: 126px; z-index: 16; touch-action: none;
+    }
     #joyBase {
       width: 100%; height: 100%; border-radius: 50%;
-      background: radial-gradient(circle, rgba(251,191,36,0.14), rgba(0,0,0,0.56));
-      border: 2px solid rgba(251,191,36,0.5); position: relative;
+      background: radial-gradient(circle, rgba(251,191,36,0.16), rgba(0,0,0,0.52));
+      border: 2px solid rgba(251,191,36,0.58); position: relative;
+      box-shadow: 0 0 22px rgba(251,191,36,0.18), inset 0 0 18px rgba(0,0,0,0.5);
     }
     #joyKnob {
-      width: 52px; height: 52px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #fde68a, #d97706);
-      border: 2px solid #fef3c7; position: absolute; left: 50%; top: 50%;
+      width: 54px; height: 54px; border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #fef08a, #f59e0b 60%, #92400e);
+      border: 2px solid #fef9c3; position: absolute; left: 50%; top: 50%;
       transform: translate(-50%, -50%); pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
     }
-
-    .actions { position: absolute; bottom: 18px; right: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; z-index: 12; }
+    .actions {
+      position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); right: 14px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 9px; z-index: 16;
+    }
     .act {
-      min-width: 68px; height: 56px; padding: 0 10px; border-radius: 16px; font-weight: 900; font-size: 12px;
-      border: 2px solid rgba(255,255,255,0.24); background: rgba(10,15,24,0.82); color: #fff; cursor: pointer;
+      min-width: 74px; height: 58px; padding: 0 12px; border-radius: 16px;
+      font-weight: 900; font-size: 13px; color: #fff; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.28);
+      background: rgba(12,18,28,0.72); backdrop-filter: blur(6px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.4);
     }
-    .act.ult { border-color: #f59e0b; color: #fde68a; grid-column: span 2; height: 42px; }
-    .act.atk { border-color: #fb7185; color: #fecdd3; font-size: 13px; }
-    .act.jmp { border-color: #38bdf8; color: #bae6fd; }
-    .act:active { transform: scale(0.93); }
+    .act.ult { border-color: #fbbf24; color: #fde68a; grid-column: span 2; height: 44px; background: rgba(45,28,6,0.76); }
+    .act.ult.ready { background: linear-gradient(135deg, #f59e0b, #d97706); color: #111827; box-shadow: 0 0 24px rgba(251,191,36,0.7); animation: pulse 0.9s infinite alternate; }
+    .act.atk { border-color: #fb7185; color: #ffe4e6; background: rgba(70,12,24,0.75); }
+    .act.jmp { border-color: #38bdf8; color: #e0f2fe; background: rgba(10,36,56,0.75); }
+    .act:active { transform: scale(0.92); }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.04); } }
 
-    /* Battletoads-style Rotating Hero Carousel Menu */
-    .overlay {
-      position: absolute; inset: 0;
-      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 70%);
-      z-index: 20; display: flex; flex-direction: column; justify-content: space-between;
-      padding: 14px 16px; overflow-y: auto;
+    /* Menu Overlay (transparent in center so LIVE 3D Batyr Turntable shines through!) */
+    #menuOverlay {
+      position: absolute; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+      pointer-events: none;
     }
-    .hidden { display: none !important; }
-    .top-tools { display: flex; justify-content: space-between; align-items: center; }
-    .lang-btn { background: #1e293b; color: #fde68a; border: 1px solid #475569; border-radius: 8px; padding: 5px 10px; font-weight: 800; font-size: 12px; cursor: pointer; }
+    #menuOverlay button, #menuOverlay .interactive { pointer-events: auto; }
+    .menu-top { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+    .top-bar { width: 100%; max-width: 520px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .title-box { text-align: center; }
     .title-box h1 {
-      font-size: 26px; font-weight: 900; color: #fbbf24; letter-spacing: 1px;
-      text-shadow: 0 3px 0 #92400e, 0 0 26px rgba(251,191,36,0.45);
+      font-size: clamp(22px, 5vw, 32px); font-weight: 900; color: #fde047; letter-spacing: 1px;
+      text-shadow: 0 3px 0 #78350f, 0 0 28px rgba(251,191,36,0.65);
     }
-    .title-box p { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1.5px; margin-top: 2px; }
+    .title-box p {
+      font-size: 11px; color: #fef3c7; text-transform: uppercase; letter-spacing: 1.5px;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+    }
 
-    /* 3D Rotating Carousel */
-    .carousel-wrap { position: relative; height: 196px; display: flex; align-items: center; justify-content: center; perspective: 700px; }
+    /* Carousel left/right arrows floating around the 3D hero stage */
+    .car-arrows {
+      width: 100%; max-width: 560px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; padding: 0 2px;
+    }
     .car-arrow {
-      position: absolute; top: 50%; transform: translateY(-50%); z-index: 5;
-      width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fbbf24;
-      background: rgba(15,23,42,0.85); color: #fde68a; font-size: 20px; font-weight: 900; cursor: pointer;
+      width: 48px; height: 48px; border-radius: 50%; border: 2px solid #fbbf24;
+      background: rgba(10,15,24,0.72); color: #fde68a; font-size: 20px; font-weight: 900;
+      cursor: pointer; backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0,0,0,0.45);
     }
-    .car-arrow.left { left: 2px; }
-    .car-arrow.right { right: 2px; }
-    .car-stage { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-    .hero-avatar {
-      position: absolute; width: 132px; height: 168px; border-radius: 22px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-      border: 3px solid #475569; background: linear-gradient(160deg, #1e293b, #0f172a);
-      transition: transform 0.35s cubic-bezier(.2,.8,.2,1), opacity 0.35s, box-shadow 0.35s;
-      cursor: pointer;
-    }
-    .hero-avatar.center {
-      z-index: 4; opacity: 1; transform: translateX(0) scale(1.06) rotateY(0deg);
-      border-color: #fbbf24; box-shadow: 0 0 32px rgba(251,191,36,0.5);
-      animation: floatSpin 2.8s ease-in-out infinite;
-    }
-    .hero-avatar.left { z-index: 2; opacity: 0.62; transform: translateX(-115px) scale(0.76) rotateY(28deg); }
-    .hero-avatar.right { z-index: 2; opacity: 0.62; transform: translateX(115px) scale(0.76) rotateY(-28deg); }
-    .hero-avatar.far { z-index: 1; opacity: 0; transform: scale(0.4); pointer-events: none; }
-    @keyframes floatSpin {
-      0%, 100% { transform: translateX(0) scale(1.06) rotateY(-8deg) translateY(0px); }
-      50% { transform: translateX(0) scale(1.08) rotateY(8deg) translateY(-6px); }
-    }
-    .avatar-ring {
-      width: 78px; height: 78px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-size: 38px; border: 3px solid rgba(255,255,255,0.65); box-shadow: inset 0 -6px 14px rgba(0,0,0,0.45);
-      animation: slowSpin 7s linear infinite;
-    }
-    @keyframes slowSpin { 0% { box-shadow: 0 0 18px currentColor, inset 0 0 12px rgba(255,255,255,0.3); } 50% { box-shadow: 0 0 30px currentColor, inset 0 0 18px rgba(255,255,255,0.5); } 100% { box-shadow: 0 0 18px currentColor, inset 0 0 12px rgba(255,255,255,0.3); } }
-    .hero-info {
-      background: rgba(15,23,42,0.82); border: 1px solid rgba(251,191,36,0.28);
-      border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px;
-    }
-    .stat-row { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; }
-    .stat-row span { width: 62px; color: #cbd5e1; }
-    .stat-bar { flex: 1; height: 7px; background: #0f172a; border-radius: 999px; overflow: hidden; }
-    .stat-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #4ade80); border-radius: 999px; }
+    .car-arrow:active { transform: scale(0.9); }
 
-    .levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    /* Bottom hero sheet */
+    .menu-bottom {
+      width: 100%; max-width: 480px; margin: 0 auto;
+      background: linear-gradient(180deg, rgba(10,14,22,0.74), rgba(8,12,18,0.92));
+      border: 1px solid rgba(251,191,36,0.34); border-radius: 20px;
+      padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+      backdrop-filter: blur(10px); box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+    }
+    .hero-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .hero-header b { font-size: 16px; color: #fde68a; }
+    .hero-header .wtag { font-size: 11px; color: #bae6fd; background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.35); padding: 2px 8px; border-radius: 999px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .st-box { font-size: 10px; font-weight: 700; color: #cbd5e1; }
+    .st-bar { height: 6px; background: rgba(15,23,42,0.85); border-radius: 999px; overflow: hidden; margin-top: 3px; }
+    .st-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #4ade80); }
+
+    .levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
     .lvl-btn {
-      padding: 8px 2px; border-radius: 10px; border: 1px solid #334155;
-      background: #141c2b; color: #e2e8f0; font-weight: 800; font-size: 12px; cursor: pointer;
+      padding: 7px 2px; border-radius: 9px; border: 1px solid #334155;
+      background: rgba(20,28,43,0.9); color: #e2e8f0; font-weight: 800; font-size: 12px; cursor: pointer;
     }
     .lvl-btn.active { background: #f59e0b; color: #111827; border-color: #fde68a; }
     .lvl-btn.boss { border-color: #ef4444; color: #fca5a5; }
     .lvl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .row-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .btn-main {
-      width: 100%; padding: 13px; border-radius: 14px; border: none;
-      background: linear-gradient(135deg, #f59e0b, #d97706); color: #111827;
-      font-weight: 900; font-size: 16px; cursor: pointer; box-shadow: 0 4px 18px rgba(245,158,11,0.35);
+      width: 100%; padding: 12px; border-radius: 13px; border: none;
+      background: linear-gradient(135deg, #fbbf24, #d97706); color: #111827;
+      font-weight: 900; font-size: 15px; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(245,158,11,0.42);
     }
+    .btn-main:active { transform: scale(0.97); }
     .btn-sec {
-      width: 100%; padding: 10px; border-radius: 12px; border: 1px solid #334155;
-      background: #141c2b; color: #e2e8f0; font-weight: 700; font-size: 12px; cursor: pointer;
+      width: 100%; padding: 9px 8px; border-radius: 11px; border: 1px solid rgba(148,163,184,0.3);
+      background: rgba(20,28,43,0.88); color: #e2e8f0; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .btn-sec.gold { border-color: rgba(251,191,36,0.5); color: #fde68a; }
+
+    /* End modal */
+    .overlay-modal {
+      position: absolute; inset: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: rgba(5,8,14,0.72); backdrop-filter: blur(6px);
     }
     .modal-card {
-      margin: auto; width: 100%; max-width: 340px; background: #111827;
-      border: 2px solid #f59e0b; border-radius: 20px; padding: 18px; text-align: center;
-      display: flex; flex-direction: column; gap: 10px;
+      width: 100%; max-width: 340px; background: #101725;
+      border: 2px solid #fbbf24; border-radius: 22px; padding: 20px; text-align: center;
+      display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,0.7);
     }
-    #bossBar {
-      position: absolute; top: 10px; left: 14px; right: 14px; z-index: 9;
-      background: rgba(0,0,0,0.72); padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(239,68,68,0.6);
+    .hint-spin {
+      font-size: 10px; color: rgba(254,243,199,0.75); text-align: center;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
     }
-    #bossFill { height: 8px; background: linear-gradient(90deg, #dc2626, #f59e0b); border-radius: 999px; width: 100%; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="app">
-    <div class="hud">
+    <canvas id="cv"></canvas>
+
+    <!-- In-game HUD -->
+    <div class="hud hidden" id="gameHud">
       <div class="hp-wrap">
         <span style="color:#fb7185">HP</span>
         <div class="hp-bar"><div class="hp-fill" id="hpFill"></div></div>
@@ -145,127 +196,717 @@
       <span class="pill" id="lvlBadge">УР. 1</span>
       <span class="pill" style="color:#86efac">🏁 <b id="progTxt">0%</b></span>
       <span class="pill" style="color:#fde68a">$<b id="coinTxt">0</b></span>
+      <button class="icon-btn" id="toMenuBtn" title="Меню">☰</button>
     </div>
 
-    <div class="stage-wrap">
-      <canvas id="cv"></canvas>
+    <div id="mapTag" class="hidden">1. Ұлы Дала</div>
 
-      <div id="bossBar" class="hidden">
-        <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#fca5a5;margin-bottom:3px;">
-          <span id="bossName">АЙДАҺАР</span><span id="bossPct">100%</span>
-        </div>
-        <div><div id="bossFill"></div></div>
+    <div id="bossBar" class="hidden">
+      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;color:#fca5a5;margin-bottom:3px;">
+        <span id="bossName">АЙДАҺАР</span><span id="bossPct">100%</span>
       </div>
+      <div id="bossFill"></div>
+    </div>
 
-      <div id="joystick" class="hidden"><div id="joyBase"><div id="joyKnob"></div></div></div>
+    <!-- In-game Controls -->
+    <div id="joystick" class="hidden"><div id="joyBase"><div id="joyKnob"></div></div></div>
+    <div class="actions hidden" id="actBar">
+      <button class="act ult" id="ultBtn">⚡ УЛЬТА: <span id="ultTxt">0%</span></button>
+      <button class="act jmp" id="jmpBtn">⤴ ПРЫЖОК</button>
+      <button class="act atk" id="atkBtn">⚔️ КОМБО</button>
+    </div>
 
-      <div class="actions hidden" id="actBar">
-        <button class="act ult" id="ultBtn">⚡ УЛЬТА: <span id="ultTxt">0%</span></button>
-        <button class="act jmp" id="jmpBtn">⤴ ПРЫЖОК</button>
-        <button class="act atk" id="atkBtn">👊 КОМБО</button>
-      </div>
-
-      <!-- FIRST PAGE: Battletoads-style Spinning Avatar Hero Select -->
-      <div class="overlay" id="menuOverlay">
-        <div class="top-tools">
+    <!-- FIRST PAGE: Full 3D Hero Select Turntable -->
+    <div id="menuOverlay">
+      <div class="menu-top">
+        <div class="top-bar">
           <span class="pill" style="color:#fde68a">🪙 $<b id="menuCoins">0</b></span>
-          <button class="lang-btn" id="langBtn">RU</button>
-        </div>
-
-        <div class="title-box">
-          <h1 id="tTitle">ДАЛА БАТЫРЛАРЫ</h1>
-          <p id="tSub">Battletoads Beat 'em Up • Выбери батыра</p>
-        </div>
-
-        <div class="carousel-wrap">
-          <button class="car-arrow left" id="carPrev">◀</button>
-          <div class="car-stage" id="carStage"></div>
-          <button class="car-arrow right" id="carNext">▶</button>
-        </div>
-
-        <div class="hero-info">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <b id="selName" style="font-size:15px;color:#fde68a">Қабанбай батыр</b>
-            <span id="selWeapon" style="font-size:11px;color:#93c5fd">Қылыш</span>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" id="sndBtn">🔊</button>
+            <button class="icon-btn" id="langBtn">RU</button>
           </div>
-          <div class="stat-row"><span>HP</span><div class="stat-bar"><div class="stat-fill" id="stHp"></div></div></div>
-          <div class="stat-row"><span>СИЛА</span><div class="stat-bar"><div class="stat-fill" id="stDmg"></div></div></div>
-          <div class="stat-row"><span>СКОРОСТЬ</span><div class="stat-bar"><div class="stat-fill" id="stSpd"></div></div></div>
         </div>
-
-        <div class="levels" id="levelGrid"></div>
-
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <button class="btn-main" id="playBtn">⚔️ В БОЙ — УР. 1</button>
-          <button class="btn-sec" id="freeCoinBtn">▶ Реклама: +$150 монет</button>
+        <div class="title-box">
+          <h1 id="tTitle">ДАЛА БАТЫРЛАРЫ 3D</h1>
+          <p id="tSub">Battletoads 3D Beat 'em Up • Крути батыра пальцем</p>
         </div>
+        <div class="hint-spin" id="tSpinHint">⟲ Потяни по центру, чтобы покрутить 3D-батыра</div>
       </div>
 
-      <!-- End Overlay -->
-      <div class="overlay hidden" id="endOverlay">
-        <div class="modal-card">
-          <h2 id="endTitle" style="color:#fbbf24;font-size:22px;">ПОБЕДА!</h2>
-          <p id="endDesc" style="font-size:13px;color:#cbd5e1;"></p>
-          <button class="btn-main" id="endAdBtn">▶ ×2 НАГРАДА</button>
-          <button class="btn-sec" id="endNextBtn">ДАЛЬШЕ</button>
-          <button class="btn-sec" id="endMenuBtn">МЕНЮ</button>
+      <div class="car-arrows">
+        <button class="car-arrow" id="carPrev">◀</button>
+        <button class="car-arrow" id="carNext">▶</button>
+      </div>
+
+      <div class="menu-bottom interactive">
+        <div class="hero-header">
+          <div>
+            <b id="selName">Қабанбай батыр</b>
+            <div style="font-size:10px;color:#fbbf24" id="selLvlTag">УР. БАТЫРА: 1</div>
+          </div>
+          <span class="wtag" id="selWeapon">Қылыш (Меч)</span>
         </div>
+        <div class="stats-grid">
+          <div class="st-box">HP <span id="stHpN">160</span><div class="st-bar"><div class="st-fill" id="stHp"></div></div></div>
+          <div class="st-box"><span id="lblDmg">СИЛА</span> <span id="stDmgN">28</span><div class="st-bar"><div class="st-fill" id="stDmg"></div></div></div>
+          <div class="st-box"><span id="lblSpd">СКОР.</span> <span id="stSpdN">3.9</span><div class="st-bar"><div class="st-fill" id="stSpd"></div></div></div>
+        </div>
+        <div class="levels" id="levelGrid"></div>
+        <button class="btn-main" id="playBtn">⚔️ В БОЙ — УР. 1</button>
+        <div class="row-btns">
+          <button class="btn-sec" id="upgBtn">⬆ Прокачка ($80)</button>
+          <button class="btn-sec gold" id="freeCoinBtn">▶ +$150 монет</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Defeat Modal -->
+    <div class="overlay-modal hidden" id="endOverlay">
+      <div class="modal-card">
+        <h2 id="endTitle" style="color:#fde047;font-size:24px;font-weight:900;">ПОБЕДА!</h2>
+        <p id="endDesc" style="font-size:13px;color:#cbd5e1;"></p>
+        <button class="btn-main" id="endAdBtn">▶ ×2 НАГРАДА</button>
+        <button class="btn-sec" id="endNextBtn">СЛЕДУЮЩИЙ УРОВЕНЬ</button>
+        <button class="btn-sec" id="endMenuBtn">МЕНЮ</button>
       </div>
     </div>
   </div>
 
   <script>
+    // =========================================================================
+    //  LOCALIZATION (RU / KZ / EN)
+    // =========================================================================
     const I18N = {
-      ru: { title: 'ДАЛА БАТЫРЛАРЫ', sub: "Battletoads Beat 'em Up • Выбери батыра", fight: 'В БОЙ — УР.', win: 'ПОБЕДА!', lose: 'БАТЫР ПАЛ', next: 'СЛЕДУЮЩИЙ УРОВЕНЬ', retry: 'ЕЩЁ РАЗ', menu: 'МЕНЮ', x2: '▶ ×2 НАГРАДА', revive: '▶ ВТОРОЙ ШАНС' },
-      kz: { title: 'ДАЛА БАТЫРЛАРЫ', sub: "Battletoads Beat 'em Up • Батырды таңда", fight: 'ҰРЫСҚА — ДЕҢ.', win: 'ЖЕҢІС!', lose: 'БАТЫР ҚҰЛАДЫ', next: 'КЕЛЕСІ ДЕҢГЕЙ', retry: 'ҚАЙТАЛАУ', menu: 'МӘЗІР', x2: '▶ ×2 СЫЙАҚЫ', revive: '▶ ЕКІНШІ МҮМКІНДІК' },
-      en: { title: 'STEPPE HEROES', sub: "Battletoads Beat 'em Up • Pick your hero", fight: 'FIGHT — LVL', win: 'VICTORY!', lose: 'BATYR FELL', next: 'NEXT LEVEL', retry: 'RETRY', menu: 'MENU', x2: '▶ ×2 REWARD', revive: '▶ REVIVE' }
+      ru: {
+        title: 'ДАЛА БАТЫРЛАРЫ 3D', sub: "3D Beat 'em Up • Исторические батыры",
+        spin: '⟲ Потяни по центру, чтобы покрутить 3D-батыра',
+        fight: 'В БОЙ — УР.', dmg: 'СИЛА', spd: 'СКОР.', heroLvl: 'УР. БАТЫРА:',
+        upg: '⬆ Прокачка', win: 'ПОБЕДА!', lose: 'БАТЫР ПАЛ',
+        next: 'СЛЕДУЮЩИЙ УРОВЕНЬ', retry: 'ЕЩЁ РАЗ', menu: 'МЕНЮ',
+        x2: '▶ ×2 НАГРАДА', revive: '▶ ВТОРОЙ ШАНС', finish: 'ФИНИШ',
+        combo: '⚔️ КОМБО', jump: '⤴ ПРЫЖОК', ult: '⚡ УЛЬТА', ultWord: 'ҚАЗАҚША!'
+      },
+      kz: {
+        title: 'ДАЛА БАТЫРЛАРЫ 3D', sub: "3D Beat 'em Up • Тарихи батырлар",
+        spin: '⟲ 3D-батырды бұру үшін ортадан сүйре',
+        fight: 'ҰРЫСҚА — ДЕҢ.', dmg: 'КҮШ', spd: 'ЖЫЛД.', heroLvl: 'БАТЫР ДЕҢ.:',
+        upg: '⬆ Күшейту', win: 'ЖЕҢІС!', lose: 'БАТЫР ҚҰЛАДЫ',
+        next: 'КЕЛЕСІ ДЕҢГЕЙ', retry: 'ҚАЙТАЛАУ', menu: 'МӘЗІР',
+        x2: '▶ ×2 СЫЙАҚЫ', revive: '▶ ЕКІНШІ МҮМКІНДІК', finish: 'МӘРЕ',
+        combo: '⚔️ СОҚҚЫ', jump: '⤴ СЕКІРУ', ult: '⚡ ҚУАТ', ultWord: 'АЛҒА!'
+      },
+      en: {
+        title: 'STEPPE HEROES 3D', sub: "3D Beat 'em Up • Historic Batyrs",
+        spin: '⟲ Drag center to spin the 3D batyr',
+        fight: 'FIGHT — LVL', dmg: 'ATK', spd: 'SPD', heroLvl: 'HERO LVL:',
+        upg: '⬆ Upgrade', win: 'VICTORY!', lose: 'BATYR FELL',
+        next: 'NEXT LEVEL', retry: 'RETRY', menu: 'MENU',
+        x2: '▶ ×2 REWARD', revive: '▶ REVIVE', finish: 'FINISH',
+        combo: '⚔️ COMBO', jump: '⤴ JUMP', ult: '⚡ ULT', ultWord: 'STRIKE!'
+      }
     };
-    const LANGS = ['ru', 'kz', 'en']; let langIdx = 0;
+    const LANGS = ['ru', 'kz', 'en'];
+    let langIdx = 0;
 
+    // =========================================================================
+    //  SYNTHESIZED SOUND EFFECTS (Web Audio API, 100% offline)
+    // =========================================================================
+    const SFX = {
+      on: true, ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      tone(f0, f1, dur, type = 'triangle', vol = 0.08) {
+        if (!this.on) return; this.init(); if (!this.ctx) return;
+        const n = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f0, n);
+        o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), n + dur);
+        g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(0.001, n + dur);
+        o.connect(g); g.connect(this.ctx.destination); o.start(n); o.stop(n + dur);
+      },
+      slash(heavy) { this.tone(heavy ? 180 : 340, heavy ? 55 : 110, heavy ? 0.16 : 0.09, 'sawtooth', heavy ? 0.11 : 0.06); },
+      hit(heavy) { this.tone(heavy ? 140 : 220, 42, heavy ? 0.15 : 0.08, 'square', heavy ? 0.12 : 0.07); },
+      hurt() { this.tone(160, 65, 0.14, 'sawtooth', 0.1); },
+      jump() { this.tone(220, 440, 0.12, 'sine', 0.06); },
+      ult() { this.tone(110, 420, 0.25, 'sawtooth', 0.12); setTimeout(() => this.tone(520, 90, 0.35, 'triangle', 0.13), 120); },
+      win() { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.01, 0.22, 'triangle', 0.08), i * 90)); },
+      ui() { this.tone(420, 560, 0.06, 'sine', 0.05); }
+    };
+
+    // =========================================================================
+    //  HEROES & 12 UNIQUE 3D STEPPE MAPS
+    // =========================================================================
     const HEROES = [
-      { id: 'kabanbay', name: 'Қабанбай батыр', weapon: 'Қылыш (Меч)', icon: '⚔️', type: 'sword', color: '#f59e0b', cape: '#b91c1c', hp: 160, dmg: 28, spd: 3.9, range: 86 },
-      { id: 'bogenbay', name: 'Бөгенбай батыр', weapon: 'Найза (Копьё)', icon: '🔱', type: 'spear', color: '#38bdf8', cape: '#1d4ed8', hp: 145, dmg: 26, spd: 4.1, range: 108 },
-      { id: 'nauryzbay', name: 'Наурызбай батыр', weapon: 'Шоқпар (Булава)', icon: '🔨', type: 'mace', color: '#fb7185', cape: '#9f1239', hp: 185, dmg: 38, spd: 3.5, range: 78 },
-      { id: 'rayimbek', name: 'Райымбек батыр', weapon: 'Сабля + Щит', icon: '🛡️', type: 'sword', color: '#4ade80', cape: '#15803d', hp: 155, dmg: 24, spd: 4.5, range: 82 },
-      { id: 'bayan', name: 'Баян батыр', weapon: 'Садақ (Лук)', icon: '🏹', type: 'bow', color: '#c084fc', cape: '#6d28d9', hp: 130, dmg: 24, spd: 4.3, range: 260 }
+      { id: 'kabanbay',  name: 'Қабанбай батыр',  weapon: 'Қылыш (Меч)',     type: 'sword', armor: '#d97706', trim: '#fef08a', cloth: '#7c2d12', cape: '#b91c1c', skin: '#e0b084', metal: '#cbd5e1', plume: '#ef4444', hp: 165, dmg: 28, spd: 3.9, range: 2.35, beard: true,  bulk: 1.06 },
+      { id: 'bogenbay',  name: 'Бөгенбай батыр',  weapon: 'Найза (Копьё)',   type: 'spear', armor: '#0284c7', trim: '#e0f2fe', cloth: '#1e3a8a', cape: '#1d4ed8', skin: '#dfb186', metal: '#e2e8f0', plume: '#38bdf8', hp: 150, dmg: 26, spd: 4.1, range: 3.05, beard: true,  bulk: 0.98 },
+      { id: 'nauryzbay', name: 'Наурызбай батыр', weapon: 'Шоқпар (Булава)', type: 'mace',  armor: '#be123c', trim: '#fcd34d', cloth: '#4c0519', cape: '#9f1239', skin: '#d8a478', metal: '#94a3b8', plume: '#f59e0b', hp: 190, dmg: 38, spd: 3.6, range: 2.25, beard: true,  bulk: 1.22 },
+      { id: 'rayimbek',  name: 'Райымбек батыр',  weapon: 'Сабля + Щит',     type: 'shield',armor: '#15803d', trim: '#fde047', cloth: '#14532d', cape: '#166534', skin: '#e6b88d', metal: '#f1f5f9', plume: '#facc15', hp: 160, dmg: 25, spd: 4.4, range: 2.2,  beard: false, bulk: 1.00 },
+      { id: 'bayan',     name: 'Баян батыр',      weapon: 'Садақ (Лук)',     type: 'bow',   armor: '#6d28d9', trim: '#f5d0fe', cloth: '#3b0764', cape: '#7e22ce', skin: '#e3b68a', metal: '#e2e8f0', plume: '#e879f9', hp: 135, dmg: 24, spd: 4.3, range: 9.0,  beard: false, bulk: 0.94 }
     ];
 
-    const BIOMES = [
-      { name: '1. Ұлы Дала',      skyTop: '#1e3a8a', skyMid: '#ea580c', skyBot: '#fbbf24', sun: '#fef08a', mtn1: '#312e81', mtn2: '#78350f', road: '#92400e', edge: '#3f6212', stars: false, prop: 'yurt' },
-      { name: '2. Тау етегі',    skyTop: '#0f172a', skyMid: '#0284c7', skyBot: '#bae6fd', sun: '#f8fafc', mtn1: '#334155', mtn2: '#1e293b', road: '#57534e', edge: '#166534', stars: false, prop: 'pine' },
-      { name: '3. Көне мазар',   skyTop: '#09090b', skyMid: '#312e81', skyBot: '#6d28d9', sun: '#e2e8f0', mtn1: '#18181b', mtn2: '#2e1065', road: '#3f3f46', edge: '#1e1b4b', stars: true,  prop: 'mazar' },
-      { name: '4. Қызыл құм',    skyTop: '#7c2d12', skyMid: '#c2410c', skyBot: '#fdba74', sun: '#fef08a', mtn1: '#9a3412', mtn2: '#7c2d12', road: '#b45309', edge: '#78350f', stars: false, prop: 'dune' },
-      { name: '5. Балбал тас',   skyTop: '#134e4a', skyMid: '#0f766e', skyBot: '#5eead4', sun: '#ecfeff', mtn1: '#115e59', mtn2: '#134e4a', road: '#44403c', edge: '#064e3b', stars: false, prop: 'balbal' },
-      { name: '6. Отты шатқал',  skyTop: '#450a0a', skyMid: '#991b1b', skyBot: '#f97316', sun: '#fde047', mtn1: '#450a0a', mtn2: '#290707', road: '#5c2d16', edge: '#2a1212', stars: true,  prop: 'torch' },
-      { name: '7. Қарлы асу',    skyTop: '#1e293b', skyMid: '#475569', skyBot: '#e2e8f0', sun: '#ffffff', mtn1: '#64748b', mtn2: '#334155', road: '#94a3b8', edge: '#cbd5e1', stars: false, prop: 'snow' },
-      { name: '8. Түнгі көл',    skyTop: '#020617', skyMid: '#0c4a6e', skyBot: '#0284c7', sun: '#e0f2fe', mtn1: '#0f172a', mtn2: '#1e3a8a', road: '#1e293b', edge: '#0c4a6e', stars: true,  prop: 'reed' },
-      { name: '9. Қара орман',   skyTop: '#052e16', skyMid: '#14532d', skyBot: '#4ade80', sun: '#bbf7d0', mtn1: '#052e16', mtn2: '#166534', road: '#365314', edge: '#052e16', stars: true,  prop: 'pine' },
-      { name: '10. Алтын сарай', skyTop: '#451a03', skyMid: '#b45309', skyBot: '#fde047', sun: '#ffffff', mtn1: '#78350f', mtn2: '#92400e', road: '#a16207', edge: '#713f12', stars: false, prop: 'mazar' },
-      { name: '11. Жел дала',    skyTop: '#3b0764', skyMid: '#6b21a8', skyBot: '#f0abfc', sun: '#fdf4ff', mtn1: '#4c1d95', mtn2: '#2e1065', road: '#4a044e', edge: '#1e1b4b', stars: true,  prop: 'balbal' },
-      { name: '12. Айдаһар үңгірі', skyTop: '#0a0202', skyMid: '#7f1d1d', skyBot: '#ef4444', sun: '#fca5a5', mtn1: '#450a0a', mtn2: '#1c0909', road: '#3b0a0a', edge: '#1a0505', stars: true,  prop: 'lava' }
+    const MAPS = [
+      { name: '1. Ұлы Дала',      skyT: '#1d4ed8', skyM: '#ea580c', skyB: '#fbbf24', fog: '#f59e0b', sun: '#fef08a', mtn1: '#4338ca', mtn2: '#9a3412', road: '#a16207', road2: '#854d0e', turf: '#4d7c0f', prop: 'yurt',   weather: 'dust',  light: [0.6, 0.7, 0.4], amb: 0.42 },
+      { name: '2. Тау етегі',     skyT: '#0f172a', skyM: '#0284c7', skyB: '#bae6fd', fog: '#7dd3fc', sun: '#ffffff', mtn1: '#475569', mtn2: '#334155', road: '#78716c', road2: '#57534e', turf: '#166534', prop: 'pine',   weather: 'dust',  light: [0.5, 0.85, 0.3], amb: 0.45 },
+      { name: '3. Көне мазар',    skyT: '#050510', skyM: '#312e81', skyB: '#7e22ce', fog: '#4c1d95', sun: '#e2e8f0', mtn1: '#1e1b4b', mtn2: '#2e1065', road: '#475569', road2: '#334155', turf: '#1e1b4b', prop: 'mazar',  weather: 'stars', light: [0.3, 0.8, 0.5], amb: 0.36 },
+      { name: '4. Қызыл құм',     skyT: '#7c2d12', skyM: '#c2410c', skyB: '#fdba74', fog: '#ea580c', sun: '#fef08a', mtn1: '#9a3412', mtn2: '#7c2d12', road: '#d97706', road2: '#b45309', turf: '#92400e', prop: 'dune',   weather: 'sand',  light: [0.7, 0.7, 0.25], amb: 0.44 },
+      { name: '5. Балбал тас',    skyT: '#042f2e', skyM: '#0f766e', skyB: '#5eead4', fog: '#14b8a6', sun: '#ecfeff', mtn1: '#115e59', mtn2: '#0f766e', road: '#57534e', road2: '#44403c', turf: '#065f46', prop: 'balbal', weather: 'dust',  light: [0.4, 0.8, 0.5], amb: 0.42 },
+      { name: '6. Отты шатқал',   skyT: '#2b0505', skyM: '#991b1b', skyB: '#f97316', fog: '#b91c1c', sun: '#fde047', mtn1: '#450a0a', mtn2: '#7f1d1d', road: '#5c2d16', road2: '#3f1d0d', turf: '#291515', prop: 'torch',  weather: 'ember', light: [0.5, 0.65, 0.5], amb: 0.35 },
+      { name: '7. Қарлы асу',     skyT: '#334155', skyM: '#64748b', skyB: '#f1f5f9', fog: '#cbd5e1', sun: '#ffffff', mtn1: '#64748b', mtn2: '#475569', road: '#cbd5e1', road2: '#94a3b8', turf: '#e2e8f0', prop: 'snow',   weather: 'snow',  light: [0.4, 0.9, 0.4], amb: 0.54 },
+      { name: '8. Түнгі көл',     skyT: '#020617', skyM: '#0c4a6e', skyB: '#0ea5e9', fog: '#0369a1', sun: '#e0f2fe', mtn1: '#0f172a', mtn2: '#1e3a8a', road: '#334155', road2: '#1e293b', turf: '#0369a1', prop: 'reed',   weather: 'stars', light: [0.3, 0.85, 0.4], amb: 0.38 },
+      { name: '9. Қара орман',    skyT: '#021a0c', skyM: '#14532d', skyB: '#4ade80', fog: '#166534', sun: '#dcfce7', mtn1: '#052e16', mtn2: '#14532d', road: '#3f6212', road2: '#365314', turf: '#064e3b', prop: 'pine',   weather: 'stars', light: [0.4, 0.8, 0.5], amb: 0.38 },
+      { name: '10. Алтын сарай',  skyT: '#451a03', skyM: '#b45309', skyB: '#fde047', fog: '#eab308', sun: '#ffffff', mtn1: '#92400e', mtn2: '#b45309', road: '#ca8a04', road2: '#a16207', turf: '#713f12', prop: 'palace', weather: 'dust',  light: [0.6, 0.8, 0.4], amb: 0.48 },
+      { name: '11. Жел дала',     skyT: '#2e1065', skyM: '#7e22ce', skyB: '#f0abfc', fog: '#a855f7', sun: '#fdf4ff', mtn1: '#4c1d95', mtn2: '#581c87', road: '#581c87', road2: '#3b0764', turf: '#312e81', prop: 'balbal', weather: 'sand',  light: [0.5, 0.75, 0.5], amb: 0.40 },
+      { name: '12. Айдаһар үңгірі',skyT: '#0a0101', skyM: '#7f1d1d', skyB: '#ef4444', fog: '#991b1b', sun: '#fca5a5', mtn1: '#450a0a', mtn2: '#290707', road: '#450a0a', road2: '#2a0505', turf: '#1c0505', prop: 'lava',   weather: 'ember', light: [0.5, 0.7, 0.6], amb: 0.34 }
     ];
 
+    // =========================================================================
+    //  PERSISTENCE (sandbox-safe)
+    // =========================================================================
     let save = {};
-    try { save = JSON.parse(localStorage.getItem('dala_bt_save') || '{}'); } catch (_) {}
+    try { save = JSON.parse(localStorage.getItem('dala_full3d_v1') || '{}'); } catch (_) {}
     let heroIdx = Math.max(0, HEROES.findIndex(h => h.id === save.heroId));
-    let state = { unlockedLvl: save.unlockedLvl || 1, selectedLvl: 1, coins: save.coins || 0, screen: 'menu', lastReward: 0 };
-    const persist = () => { try { localStorage.setItem('dala_bt_save', JSON.stringify({ heroId: HEROES[heroIdx].id, unlockedLvl: state.unlockedLvl, coins: state.coins })); } catch (_) {} };
-    const curHero = () => HEROES[heroIdx];
+    let state = {
+      unlockedLvl: save.unlockedLvl || 1,
+      selectedLvl: 1,
+      coins: save.coins || 120,
+      heroUp: save.heroUp || {}, // { id: level }
+      screen: 'menu',
+      lastReward: 0
+    };
+    const heroLv = (id = HEROES[heroIdx].id) => state.heroUp[id] || 1;
+    const persist = () => {
+      try {
+        localStorage.setItem('dala_full3d_v1', JSON.stringify({
+          heroId: HEROES[heroIdx].id, unlockedLvl: state.unlockedLvl, coins: state.coins, heroUp: state.heroUp
+        }));
+      } catch (_) {}
+    };
+    const curHero = () => {
+      const b = HEROES[heroIdx], lv = heroLv(b.id) - 1;
+      return { ...b, hp: b.hp + lv * 22, dmg: b.dmg + lv * 6, spd: +(b.spd + lv * 0.12).toFixed(2) };
+    };
 
-    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-    let W = 400, H = 640, roadTop = 370, roadBot = 580;
-    function resize() {
-      const r = cv.parentElement.getBoundingClientRect();
-      W = Math.max(300, Math.round(r.width)); H = Math.max(400, Math.round(r.height));
-      cv.width = W; cv.height = H;
-      roadTop = Math.round(H * 0.56);
-      roadBot = Math.round(H * 0.88);
+    // =========================================================================
+    //  TRUE 3D SOFTWARE ENGINE (4x4 Matrix Hierarchy + Lighting + Z-Sort)
+    // =========================================================================
+    const M4 = {
+      id: () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],
+      mul(a, b) {
+        const o = new Array(16);
+        for (let r = 0; r < 4; r++) {
+          const a0 = a[r*4], a1 = a[r*4+1], a2 = a[r*4+2], a3 = a[r*4+3];
+          o[r*4]   = a0*b[0] + a1*b[4] + a2*b[8]  + a3*b[12];
+          o[r*4+1] = a0*b[1] + a1*b[5] + a2*b[9]  + a3*b[13];
+          o[r*4+2] = a0*b[2] + a1*b[6] + a2*b[10] + a3*b[14];
+          o[r*4+3] = a0*b[3] + a1*b[7] + a2*b[11] + a3*b[15];
+        }
+        return o;
+      },
+      tr: (x, y, z) => [1,0,0,x, 0,1,0,y, 0,0,1,z, 0,0,0,1],
+      sc: (x, y, z) => [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1],
+      rx(a) { const c = Math.cos(a), s = Math.sin(a); return [1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1]; },
+      ry(a) { const c = Math.cos(a), s = Math.sin(a); return [c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1]; },
+      rz(a) { const c = Math.cos(a), s = Math.sin(a); return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1]; },
+      pt: (m, x, y, z) => [m[0]*x+m[1]*y+m[2]*z+m[3], m[4]*x+m[5]*y+m[6]*z+m[7], m[8]*x+m[9]*y+m[10]*z+m[11]],
+      dir: (m, x, y, z) => [m[0]*x+m[1]*y+m[2]*z, m[4]*x+m[5]*y+m[6]*z, m[8]*x+m[9]*y+m[10]*z]
+    };
+
+    const hexCache = {};
+    function hexToRgb(h) {
+      if (hexCache[h]) return hexCache[h];
+      const n = parseInt(h.slice(1), 16);
+      return (hexCache[h] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
     }
-    window.addEventListener('resize', resize); resize();
+    function mixColor(baseHex, lit, fogAmt, fogRgb, spec = 0, flash = 0) {
+      if (flash > 0) return 'rgb(255,250,235)';
+      const [r, g, b] = hexToRgb(baseHex);
+      let rr = r * lit + 255 * spec, gg = g * lit + 250 * spec, bb = b * lit + 225 * spec;
+      if (fogAmt > 0) {
+        rr = rr + (fogRgb[0] - rr) * fogAmt;
+        gg = gg + (fogRgb[1] - gg) * fogAmt;
+        bb = bb + (fogRgb[2] - bb) * fogAmt;
+      }
+      return `rgb(${Math.min(255, Math.max(0, rr | 0))},${Math.min(255, Math.max(0, gg | 0))},${Math.min(255, Math.max(0, bb | 0))})`;
+    }
 
-    const STARS = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random() * 0.42, r: 0.8 + Math.random() * 1.5 }));
+    // 3D Geometry Builders (each returns array of { v: [[x,y,z],...], n: [nx,ny,nz], c?:color, ds?:doubleSided })
+    function makeBox(w, h, d) {
+      const x = w/2, y = h/2, z = d/2;
+      const q = (a,b,c,e, n) => ({ v: [a,b,c,e], n });
+      return [
+        q([-x,-y, z],[ x,-y, z],[ x, y, z],[-x, y, z],[ 0, 0, 1]),
+        q([ x,-y,-z],[-x,-y,-z],[-x, y,-z],[ x, y,-z],[ 0, 0,-1]),
+        q([ x,-y, z],[ x,-y,-z],[ x, y,-z],[ x, y, z],[ 1, 0, 0]),
+        q([-x,-y,-z],[-x,-y, z],[-x, y, z],[-x, y,-z],[-1, 0, 0]),
+        q([-x, y, z],[ x, y, z],[ x, y,-z],[-x, y,-z],[ 0, 1, 0]),
+        q([-x,-y,-z],[ x,-y,-z],[ x,-y, z],[-x,-y, z],[ 0,-1, 0])
+      ];
+    }
+    function makePrism(rTop, rBot, h, seg = 8, capTop = true, capBot = true) {
+      const faces = [], y1 = h/2, y0 = -h/2;
+      for (let i = 0; i < seg; i++) {
+        const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+        const am = (a0 + a1) * 0.5;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const slope = (rBot - rTop) / (h || 1);
+        const nx = Math.cos(am), nz = Math.sin(am), ny = slope;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        faces.push({
+          v: [[c0*rBot, y0, s0*rBot], [c1*rBot, y0, s1*rBot], [c1*rTop, y1, s1*rTop], [c0*rTop, y1, s0*rTop]],
+          n: [nx/nl, ny/nl, nz/nl]
+        });
+      }
+      if (capTop && rTop > 0.001) {
+        const tv = []; for (let i = seg - 1; i >= 0; i--) { const a = (i/seg)*Math.PI*2; tv.push([Math.cos(a)*rTop, y1, Math.sin(a)*rTop]); }
+        faces.push({ v: tv, n: [0, 1, 0] });
+      }
+      if (capBot && rBot > 0.001) {
+        const bv = []; for (let i = 0; i < seg; i++) { const a = (i/seg)*Math.PI*2; bv.push([Math.cos(a)*rBot, y0, Math.sin(a)*rBot]); }
+        faces.push({ v: bv, n: [0, -1, 0] });
+      }
+      return faces;
+    }
+    function makeSphere(r, lat = 5, lon = 8) {
+      const faces = [];
+      for (let i = 0; i < lat; i++) {
+        const t0 = -Math.PI/2 + (i / lat) * Math.PI, t1 = -Math.PI/2 + ((i + 1) / lat) * Math.PI;
+        const tm = (t0 + t1) * 0.5;
+        for (let j = 0; j < lon; j++) {
+          const p0 = (j / lon) * Math.PI * 2, p1 = ((j + 1) / lon) * Math.PI * 2;
+          const pm = (p0 + p1) * 0.5;
+          const pt = (t, p) => [Math.cos(t)*Math.cos(p)*r, Math.sin(t)*r, Math.cos(t)*Math.sin(p)*r];
+          faces.push({
+            v: [pt(t0,p0), pt(t0,p1), pt(t1,p1), pt(t1,p0)],
+            n: [Math.cos(tm)*Math.cos(pm), Math.sin(tm), Math.cos(tm)*Math.sin(pm)]
+          });
+        }
+      }
+      return faces;
+    }
+    function makeDome(r, h, seg = 10, rings = 3) {
+      const faces = [];
+      for (let i = 0; i < rings; i++) {
+        const a0 = (i/rings)*(Math.PI/2), a1 = ((i+1)/rings)*(Math.PI/2), am = (a0+a1)*0.5;
+        const r0 = Math.cos(a0)*r, y0 = Math.sin(a0)*h;
+        const r1 = Math.cos(a1)*r, y1 = Math.sin(a1)*h;
+        for (let j = 0; j < seg; j++) {
+          const p0 = (j/seg)*Math.PI*2, p1 = ((j+1)/seg)*Math.PI*2, pm = (p0+p1)*0.5;
+          const nx = Math.cos(am)*Math.cos(pm), ny = Math.sin(am), nz = Math.cos(am)*Math.sin(pm);
+          faces.push({
+            v: [[Math.cos(p0)*r0,y0,Math.sin(p0)*r0],[Math.cos(p1)*r0,y0,Math.sin(p1)*r0],[Math.cos(p1)*r1,y1,Math.sin(p1)*r1],[Math.cos(p0)*r1,y1,Math.sin(p0)*r1]],
+            n: [nx, ny, nz]
+          });
+        }
+      }
+      return faces;
+    }
+    function makeSabre(len = 1.45) {
+      const faces = [], segs = 5;
+      for (let i = 0; i < segs; i++) {
+        const t0 = i/segs, t1 = (i+1)/segs;
+        const x0 = t0*len, x1 = t1*len;
+        const y0 = t0*t0*0.26, y1 = t1*t1*0.26;
+        const w0 = (1 - t0*0.65)*0.11, w1 = (1 - t1*0.65)*0.11;
+        faces.push({ v: [[x0,y0-w0,0.03],[x1,y1-w1,0.02],[x1,y1+w1,0],[x0,y0+w0,0]], n: [0,0,1], ds: true });
+        faces.push({ v: [[x0,y0-w0,-0.03],[x0,y0+w0,0],[x1,y1+w1,0],[x1,y1-w1,-0.02]], n: [0,0,-1], ds: true });
+      }
+      return faces;
+    }
+    function makeWing(span = 2.1, side = 1) {
+      const pts = [
+        [0, 0, 0],
+        [0.45*span, 0.72, -0.25*side],
+        [0.95*span, 0.45, -0.45*side],
+        [0.68*span, -0.42, -0.25*side],
+        [0.25*span, -0.32, -0.1*side]
+      ];
+      return [
+        { v: [pts[0], pts[1], pts[3], pts[4]], n: [0, 0.4, side], ds: true },
+        { v: [pts[1], pts[2], pts[3]], n: [0, 0.3, side], ds: true }
+      ];
+    }
+
+    // Shared cached meshes
+    const GEO = {
+      box: makeBox(1,1,1),
+      torso: makePrism(0.42, 0.34, 0.68, 8),
+      belt: makePrism(0.36, 0.38, 0.14, 8),
+      limb: makePrism(0.12, 0.10, 0.48, 6),
+      boot: makeBox(0.24, 0.16, 0.36),
+      head: makeSphere(0.25, 5, 8),
+      helmet: makeDome(0.27, 0.28, 8, 3),
+      spire: makePrism(0.015, 0.08, 0.26, 6),
+      pauldron: makeDome(0.22, 0.18, 7, 2),
+      shield: makePrism(0.46, 0.46, 0.08, 10),
+      maceHead: makeSphere(0.24, 5, 8),
+      sabre: makeSabre(1.38),
+      spearShaft: makePrism(0.04, 0.04, 2.55, 6),
+      spearTip: makePrism(0.01, 0.11, 0.48, 6),
+      yurtWall: makePrism(1.65, 1.72, 1.2, 10),
+      yurtRoof: makeDome(1.75, 0.95, 10, 3),
+      mazarDome: makeDome(1.15, 1.25, 8, 3),
+      pine: makePrism(0.04, 0.95, 1.8, 7),
+      rock: makeSphere(1.0, 4, 6),
+      orb: makeSphere(0.34, 5, 8),
+      wingL: makeWing(1.9, -1),
+      wingR: makeWing(1.9, 1)
+    };
+
+    // Renderer state
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    let W = 400, H = 700, dpr = 1;
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = cv.getBoundingClientRect();
+      W = Math.max(300, Math.round(r.width));
+      H = Math.max(400, Math.round(r.height));
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Camera & Light state
+    let cam = { x: 0, y: 2.9, z: 9.2, tx: 0, ty: 1.1, tz: 0, fov: 460 };
+    let camMat = M4.id();
+    let tris = [];
+    let curMap = MAPS[0], curFogRgb = hexToRgb(MAPS[0].fog), curLight = [0.6,0.7,0.4];
+
+    function updateCamMat() {
+      // Look-at matrix (camera space: +x right, +y up, +z away from camera)
+      let fx = cam.tx - cam.x, fy = cam.ty - cam.y, fz = cam.tz - cam.z;
+      const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+      // right = cross(fwd, up(0,1,0))
+      let rx = -fz, ry = 0, rz = fx;
+      const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+      // up = cross(right, fwd)
+      const ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
+      camMat = [
+        rx, ry, rz, -(rx*cam.x + ry*cam.y + rz*cam.z),
+        ux, uy, uz, -(ux*cam.x + uy*cam.y + uz*cam.z),
+        fx, fy, fz, -(fx*cam.x + fy*cam.y + fz*cam.z),
+        0, 0, 0, 1
+      ];
+    }
+
+    function project(x, y, z) {
+      const cx = camMat[0]*x + camMat[1]*y + camMat[2]*z + camMat[3];
+      const cy = camMat[4]*x + camMat[5]*y + camMat[6]*z + camMat[7];
+      const cz = camMat[8]*x + camMat[9]*y + camMat[10]*z + camMat[11];
+      if (cz < 0.35) return null;
+      const s = cam.fov / cz;
+      return [W * 0.5 + cx * s, H * 0.52 - cy * s, cz];
+    }
+
+    function emitMesh(geo, modelMat, color, opts = {}) {
+      const { spec = 0, flash = 0, stroke = true, strokeAlpha = 0.22, emissive = 0, fogScale = 1, bias = 0, alpha = 1 } = opts;
+      const amb = curMap.amb, lx = curLight[0], ly = curLight[1], lz = curLight[2];
+      for (let i = 0; i < geo.length; i++) {
+        const f = geo[i];
+        const wn = M4.dir(modelMat, f.n[0], f.n[1], f.n[2]);
+        const nl = Math.hypot(wn[0], wn[1], wn[2]) || 1;
+        const nx = wn[0]/nl, ny = wn[1]/nl, nz = wn[2]/nl;
+
+        const pts = []; let zSum = 0; let culled = false;
+        let cx = 0, cy = 0, czw = 0;
+        for (let k = 0; k < f.v.length; k++) {
+          const vp = f.v[k];
+          const wx = modelMat[0]*vp[0] + modelMat[1]*vp[1] + modelMat[2]*vp[2] + modelMat[3];
+          const wy = modelMat[4]*vp[0] + modelMat[5]*vp[1] + modelMat[6]*vp[2] + modelMat[7];
+          const wz = modelMat[8]*vp[0] + modelMat[9]*vp[1] + modelMat[10]*vp[2] + modelMat[11];
+          cx += wx; cy += wy; czw += wz;
+          const p = project(wx, wy, wz);
+          if (!p) { culled = true; break; }
+          pts.push(p); zSum += p[2];
+        }
+        if (culled) continue;
+        // True 3D camera-space backface culling (watertight for ALL primitives!)
+        const invN = 1 / f.v.length;
+        const vx = cx * invN - cam.x, vy = cy * invN - cam.y, vz = czw * invN - cam.z;
+        let fnx = nx, fny = ny, fnz = nz;
+        const vdot = vx*nx + vy*ny + vz*nz;
+        if (!f.ds && vdot >= 0) continue;
+        if (f.ds && vdot > 0) { fnx = -nx; fny = -ny; fnz = -nz; }
+
+        const ndl = Math.max(0, fnx*lx + fny*ly + fnz*lz);
+        const hemi = 0.5 + 0.5 * fny;
+        // Subtle rim glow on silhouettes
+        const vl = Math.hypot(vx, vy, vz) || 1;
+        const rim = Math.pow(1 - Math.min(1, Math.abs((vx*fnx + vy*fny + vz*fnz) / vl)), 2.5) * 0.22;
+        const lit = Math.min(1.42, amb * (0.68 + 0.44 * hemi) + ndl * 0.82 + emissive + rim);
+        const specAmt = spec > 0 ? Math.pow(Math.max(0, fnx*0.35 + fny*0.75 + fnz*0.55), 10) * spec : 0;
+        const zAvg = zSum * invN;
+        const fogAmt = fogScale > 0 ? Math.max(0, Math.min(0.84, ((zAvg - 13) / 30) * fogScale)) : 0;
+        tris.push({
+          pts, z: zAvg + bias,
+          fill: mixColor(f.c || color, lit, fogAmt, curFogRgb, specAmt, flash),
+          stroke: stroke ? `rgba(12,15,24,${strokeAlpha})` : null,
+          alpha
+        });
+      }
+    }
+
+    function drawShadow(x, z, r = 0.65, y = 0.02) {
+      const p = project(x, y, z);
+      if (!p) return;
+      const sx = (r * cam.fov) / p[2];
+      tris.push({ shadow: true, x: p[0], y: p[1], rx: sx, ry: sx * 0.34, z: p[2] + 0.5 });
+    }
+
+    // =========================================================================
+    //  ARTICULATED 3D KAZAKH BATYR MODEL
+    // =========================================================================
+    function buildBatyr3D(hero, x, y, z, yaw, anim) {
+      const { walk = 0, moving = false, swing = 0, combo = 1, flash = 0, time = 0, scale = 1, menu = false } = anim;
+      const bulk = hero.bulk || 1;
+      const bob = moving ? Math.abs(Math.sin(walk)) * 0.09 : Math.sin(time * 2.5) * 0.03;
+      const swingAng = swing > 0 ? Math.sin(swing * Math.PI) * (combo === 3 ? 2.4 : 1.75) : 0;
+
+      const root = M4.mul(M4.tr(x, y, z), M4.mul(M4.ry(yaw), M4.sc(scale, scale, scale)));
+      if (!menu) drawShadow(x, z, 0.62 * scale * bulk, 0.02);
+
+      // Legs (hip -> leg -> boot)
+      const stride = moving ? Math.sin(walk) * 0.58 : 0.06;
+      [-0.2, 0.2].forEach((lx, idx) => {
+        const s = idx === 0 ? stride : -stride;
+        const hip = M4.mul(root, M4.mul(M4.tr(lx * bulk, 0.72, 0), M4.rx(s)));
+        emitMesh(GEO.limb, M4.mul(hip, M4.tr(0, -0.22, 0)), hero.cloth, { flash });
+        emitMesh(GEO.limb, M4.mul(hip, M4.tr(0, -0.52, 0.02)), hero.metal, { flash, spec: 0.35 });
+        emitMesh(GEO.boot, M4.mul(hip, M4.tr(0, -0.68, 0.08)), '#27170d', { flash });
+      });
+
+      // Pelvis / Torso
+      const body = M4.mul(root, M4.mul(M4.tr(0, 1.06 + bob, 0), M4.ry(swing > 0 ? -swingAng * 0.28 : 0)));
+      emitMesh(GEO.belt, M4.mul(body, M4.tr(0, -0.28, 0)), '#78350f', { flash });
+      emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, -0.28, 0.36), M4.sc(0.24, 0.16, 0.08))), '#fde047', { flash, spec: 0.7 });
+      emitMesh(GEO.torso, M4.mul(body, M4.sc(bulk, 1, 0.88 * bulk)), hero.armor, { flash, spec: 0.45 });
+      // Chest Kazakh gold emblem plate
+      emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, 0.06, 0.36 * bulk), M4.sc(0.32, 0.34, 0.08))), hero.trim, { flash, spec: 0.75 });
+
+      // Flowing multi-segment 3D Cape
+      const capeWave = moving ? 0.55 + Math.sin(walk * 1.4) * 0.16 : 0.22 + Math.sin(time * 3.1) * 0.08;
+      let cp = M4.mul(body, M4.mul(M4.tr(0, 0.28, -0.31 * bulk), M4.rx(capeWave)));
+      for (let i = 0; i < 3; i++) {
+        emitMesh(GEO.box, M4.mul(cp, M4.mul(M4.tr(0, -0.18, 0), M4.sc(0.68 + i * 0.08, 0.38, 0.05))), hero.cape, { flash, stroke: false });
+        cp = M4.mul(cp, M4.mul(M4.tr(0, -0.34, 0), M4.rx(0.14 + Math.sin(time * 5 + i) * 0.09)));
+      }
+
+      // Sculpted Pauldrons (shoulders)
+      [-0.46, 0.46].forEach(sx => {
+        emitMesh(GEO.pauldron, M4.mul(body, M4.mul(M4.tr(sx * bulk, 0.24, 0), M4.rz(sx > 0 ? -0.3 : 0.3))), hero.trim, { flash, spec: 0.65 });
+      });
+
+      // Head + Kazakh pointed helmet (Дулыға) + plume
+      const head = M4.mul(body, M4.tr(0, 0.56, 0.02));
+      emitMesh(GEO.head, head, hero.skin, { flash, stroke: false });
+      // Expressive eyes & nose
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(-0.08, 0.02, 0.23), M4.sc(0.055, 0.036, 0.03))), '#0f172a', { stroke: false });
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr( 0.08, 0.02, 0.23), M4.sc(0.055, 0.036, 0.03))), '#0f172a', { stroke: false });
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.02, 0.25), M4.sc(0.04, 0.06, 0.05))), hero.skin, { flash, stroke: false });
+      if (hero.beard) {
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.17, 0.16), M4.sc(0.24, 0.12, 0.13))), '#292018', { flash, stroke: false });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.09, 0.21), M4.sc(0.20, 0.045, 0.06))), '#292018', { flash, stroke: false });
+      }
+      // Helmet dome + golden rim + spire + nose-guard + fluttering plume
+      emitMesh(GEO.helmet, M4.mul(head, M4.tr(0, 0.07, 0)), hero.metal, { flash, spec: 0.9, stroke: false });
+      emitMesh(GEO.belt, M4.mul(head, M4.mul(M4.tr(0, 0.08, 0), M4.sc(0.75, 0.42, 0.75))), hero.trim, { flash, spec: 0.85, stroke: false });
+      emitMesh(GEO.spire, M4.mul(head, M4.tr(0, 0.43, 0)), '#fde047', { flash, spec: 0.95, stroke: false });
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, 0.03, 0.26), M4.sc(0.045, 0.16, 0.04))), hero.trim, { flash, spec: 0.85, stroke: false });
+      const plumeTilt = 0.25 + Math.sin(time * 7) * 0.14;
+      emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, 0.54, -0.14), M4.mul(M4.rx(-plumeTilt), M4.sc(0.085, 0.22, 0.28)))), hero.plume, { flash, stroke: false });
+
+      // Left Arm (Shield or Bow grip)
+      const armL = M4.mul(body, M4.mul(M4.tr(-0.5 * bulk, 0.18, 0), M4.rx(hero.type === 'bow' ? -1.3 : -0.35 + stride * 0.4)));
+      emitMesh(GEO.limb, M4.mul(armL, M4.tr(0, -0.22, 0)), hero.armor, { flash });
+      if (hero.type === 'shield') {
+        const sh = M4.mul(armL, M4.mul(M4.tr(-0.14, -0.36, 0.24), M4.rx(Math.PI / 2)));
+        emitMesh(GEO.shield, sh, hero.armor, { flash, spec: 0.45 });
+        emitMesh(GEO.box, M4.mul(sh, M4.mul(M4.tr(0, 0.06, 0), M4.sc(0.32, 0.06, 0.32))), '#fde047', { flash, spec: 0.85 });
+      }
+      if (hero.type === 'bow') {
+        const bow = M4.mul(armL, M4.mul(M4.tr(0, -0.45, 0.12), M4.rz(0)));
+        emitMesh(GEO.box, M4.mul(bow, M4.sc(0.07, 1.35, 0.09)), '#78350f', { flash });
+        emitMesh(GEO.box, M4.mul(bow, M4.mul(M4.tr(0, 0.65, -0.18), M4.mul(M4.rx(0.6), M4.sc(0.06, 0.32, 0.07)))), '#fde047', { flash });
+        emitMesh(GEO.box, M4.mul(bow, M4.mul(M4.tr(0, -0.65, -0.18), M4.mul(M4.rx(-0.6), M4.sc(0.06, 0.32, 0.07)))), '#fde047', { flash });
+        // Quiver on back
+        emitMesh(GEO.limb, M4.mul(body, M4.mul(M4.tr(0.22, 0.18, -0.34), M4.rz(0.4))), '#78350f', { flash });
+      }
+
+      // Right Arm + Hero Weapon!
+      const atkRotX = swing > 0 ? (-1.65 + swingAng * 0.95) : (moving ? -0.3 - stride * 0.5 : -0.45);
+      const atkRotY = swing > 0 ? (0.8 - swingAng * 1.1) : 0;
+      const armR = M4.mul(body, M4.mul(M4.tr(0.5 * bulk, 0.18, 0), M4.mul(M4.ry(atkRotY), M4.rx(atkRotX))));
+      emitMesh(GEO.limb, M4.mul(armR, M4.tr(0, -0.22, 0)), hero.armor, { flash });
+
+      const hand = M4.mul(armR, M4.tr(0, -0.48, 0.08));
+      if (hero.type === 'sword' || hero.type === 'shield') {
+        const sw = M4.mul(hand, M4.mul(M4.ry(-Math.PI / 2), M4.rz(0.2)));
+        emitMesh(GEO.box, M4.mul(sw, M4.mul(M4.tr(0.06, 0, 0), M4.sc(0.08, 0.34, 0.09))), '#fde047', { flash, spec: 0.9 });
+        emitMesh(GEO.sabre, M4.mul(sw, M4.tr(0.1, 0, 0)), '#e2e8f0', { flash, spec: 1.0 });
+      } else if (hero.type === 'spear') {
+        const sp = M4.mul(hand, M4.rx(Math.PI / 2));
+        emitMesh(GEO.spearShaft, M4.mul(sp, M4.tr(0, 0.35, 0)), '#78350f', { flash });
+        emitMesh(GEO.spearTip, M4.mul(sp, M4.tr(0, 1.72, 0)), '#f1f5f9', { flash, spec: 1.0 });
+        emitMesh(GEO.box, M4.mul(sp, M4.mul(M4.tr(0, 1.38, 0.14), M4.sc(0.06, 0.36, 0.24))), hero.plume, { flash, stroke: false });
+      } else if (hero.type === 'mace') {
+        const mc = M4.mul(hand, M4.rx(Math.PI / 2));
+        emitMesh(GEO.limb, M4.mul(mc, M4.mul(M4.tr(0, 0.42, 0), M4.sc(0.65, 2.0, 0.65))), '#57534e', { flash });
+        emitMesh(GEO.maceHead, M4.mul(mc, M4.tr(0, 1.02, 0)), '#f59e0b', { flash, spec: 0.85 });
+        emitMesh(GEO.spire, M4.mul(mc, M4.tr(0, 1.32, 0)), '#fef08a', { flash, spec: 0.9 });
+      }
+    }
+
+    // =========================================================================
+    //  ARTICULATED 3D FOLKLORE MONSTERS & AYDAHAR BOSS DRAGON
+    // =========================================================================
+    function buildEnemy3D(e, time) {
+      const f = e.hitFlash > 0 ? 1 : 0;
+      const yaw = e.face >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      const root = M4.mul(M4.tr(e.x, e.y || 0, e.z), M4.ry(yaw));
+      drawShadow(e.x, e.z, e.type === 'dragon' ? 1.65 : e.type === 'dau' ? 0.95 : 0.56, 0.02);
+
+      if (e.type === 'dragon') {
+        // Majestic winged 3D Aydahar Boss Dragon
+        const hover = Math.sin(time * 4 + e.phase) * 0.24;
+        const body = M4.mul(root, M4.tr(0, 1.9 + hover, 0));
+        emitMesh(GEO.rock, M4.mul(body, M4.sc(0.95, 0.72, 1.5)), '#991b1b', { flash: f, spec: 0.4, stroke: false });
+        emitMesh(GEO.box, M4.mul(body, M4.mul(M4.tr(0, -0.34, 0.1), M4.sc(0.85, 0.24, 1.6))), '#f59e0b', { flash: f, stroke: false });
+        // Sweeping flapping wings
+        const flap = Math.sin(time * 7.2) * 0.62;
+        emitMesh(GEO.wingL, M4.mul(body, M4.mul(M4.tr(-0.62, 0.3, 0.1), M4.rz(flap - 0.1))), '#b91c1c', { flash: f, stroke: true, strokeAlpha: 0.28 });
+        emitMesh(GEO.wingR, M4.mul(body, M4.mul(M4.tr( 0.62, 0.3, 0.1), M4.rz(-flap + 0.1))), '#b91c1c', { flash: f, stroke: true, strokeAlpha: 0.28 });
+        // Curved neck + fierce tapered snout + horns + glowing jaw
+        const neck = M4.mul(body, M4.mul(M4.tr(0, 0.42, 1.05), M4.rx(-0.35)));
+        emitMesh(GEO.torso, M4.mul(neck, M4.sc(0.9, 1.1, 0.9)), '#b91c1c', { flash: f, stroke: false });
+        const head = M4.mul(neck, M4.mul(M4.tr(0, 0.56, 0.32), M4.rx(0.55 + Math.sin(time * 5) * 0.08)));
+        emitMesh(GEO.head, M4.mul(head, M4.sc(1.5, 1.25, 1.85)), '#dc2626', { flash: f, spec: 0.45, stroke: false });
+        emitMesh(GEO.spearTip, M4.mul(head, M4.mul(M4.tr(0, 0.02, 0.62), M4.mul(M4.rx(Math.PI / 2), M4.sc(2.1, 1.5, 1.3)))), '#991b1b', { flash: f, stroke: false });
+        // Fiery open jaw glow
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(0, -0.22, 0.45), M4.sc(0.45, 0.14, 0.65))), '#fb923c', { emissive: 0.9, stroke: false });
+        emitMesh(GEO.spire, M4.mul(head, M4.mul(M4.tr(-0.26, 0.42, -0.18), M4.rx(-0.6))), '#fde047', { flash: f, stroke: false });
+        emitMesh(GEO.spire, M4.mul(head, M4.mul(M4.tr( 0.26, 0.42, -0.18), M4.rx(-0.6))), '#fde047', { flash: f, stroke: false });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr(-0.22, 0.14, 0.32), M4.sc(0.14, 0.1, 0.08))), '#fef08a', { emissive: 1.0, stroke: false });
+        emitMesh(GEO.box, M4.mul(head, M4.mul(M4.tr( 0.22, 0.14, 0.32), M4.sc(0.14, 0.1, 0.08))), '#fef08a', { emissive: 1.0, stroke: false });
+        // Segmented whipping tail
+        let tail = M4.mul(body, M4.tr(0, -0.08, -1.2));
+        for (let i = 0; i < 4; i++) {
+          tail = M4.mul(tail, M4.mul(M4.ry(Math.sin(time * 5 + i) * 0.26), M4.tr(0, 0.05, -0.46)));
+          emitMesh(GEO.torso, M4.mul(tail, M4.mul(M4.rx(Math.PI / 2), M4.sc(0.72 - i * 0.13, 0.85, 0.72 - i * 0.13))), '#7f1d1d', { flash: f, stroke: false });
+        }
+        return;
+      }
+
+      if (e.type === 'dau') {
+        const stomp = Math.sin(e.phase * 1.4) * 0.4;
+        [-0.36, 0.36].forEach((lx, i) => {
+          emitMesh(GEO.limb, M4.mul(root, M4.mul(M4.tr(lx, 0.5, 0), M4.mul(M4.rx(i ? stomp : -stomp), M4.sc(1.8, 1.8, 1.8)))), '#451a03', { flash: f, stroke: false });
+        });
+        const b = M4.mul(root, M4.tr(0, 1.45 + Math.abs(Math.sin(e.phase * 1.4)) * 0.08, 0));
+        emitMesh(GEO.torso, M4.mul(b, M4.sc(1.75, 1.55, 1.5)), '#7c2d12', { flash: f, stroke: false });
+        emitMesh(GEO.head, M4.mul(b, M4.mul(M4.tr(0, 0.72, 0.18), M4.sc(1.3, 1.2, 1.2))), '#9a3412', { flash: f, stroke: false });
+        emitMesh(GEO.spire, M4.mul(b, M4.mul(M4.tr(-0.32, 1.05, 0.1), M4.rz(0.5))), '#e7e5e4', { flash: f, stroke: false });
+        emitMesh(GEO.spire, M4.mul(b, M4.mul(M4.tr( 0.32, 1.05, 0.1), M4.rz(-0.5))), '#e7e5e4', { flash: f, stroke: false });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.14, 0.76, 0.46), M4.sc(0.11, 0.08, 0.05))), '#fde047', { emissive: 0.9, stroke: false });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.14, 0.76, 0.46), M4.sc(0.11, 0.08, 0.05))), '#fde047', { emissive: 0.9, stroke: false });
+        const arm = M4.mul(b, M4.mul(M4.tr(0.82, 0.15, 0.2), M4.rx(-0.8 + Math.sin(e.phase * 1.4) * 0.45)));
+        emitMesh(GEO.limb, M4.mul(arm, M4.sc(1.4, 1.5, 1.4)), '#57534e', { flash: f, stroke: false });
+        emitMesh(GEO.rock, M4.mul(arm, M4.mul(M4.tr(0, -0.82, 0.15), M4.sc(0.45, 0.65, 0.45))), '#78716c', { flash: f, stroke: false });
+        return;
+      }
+
+      if (e.type === 'albasty') {
+        const flt = 1.15 + Math.sin(time * 4 + e.phase) * 0.25;
+        const b = M4.mul(root, M4.tr(0, flt, 0));
+        emitMesh(GEO.torso, M4.mul(b, M4.sc(1.05, 1.65, 0.95)), '#4c1d95', { flash: f, emissive: 0.15, stroke: false });
+        emitMesh(GEO.orb, M4.mul(b, M4.mul(M4.tr(0, 0.22, 0), M4.sc(0.85, 0.85, 0.85))), '#c084fc', { flash: f, emissive: 0.75, stroke: false });
+        emitMesh(GEO.head, M4.mul(b, M4.tr(0, 0.72, 0)), '#1e1b4b', { flash: f, stroke: false });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.09, 0.74, 0.24), M4.sc(0.08, 0.06, 0.04))), '#fde047', { emissive: 0.95, stroke: false });
+        emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.09, 0.74, 0.24), M4.sc(0.08, 0.06, 0.04))), '#fde047', { emissive: 0.95, stroke: false });
+        return;
+      }
+
+      // Жезтырнақ (Copper-Clawed Demoness)
+      const sw = Math.sin(e.phase * 2.2) * 0.55;
+      [-0.16, 0.16].forEach((lx, i) => {
+        emitMesh(GEO.limb, M4.mul(root, M4.mul(M4.tr(lx, 0.45, 0), M4.rx(i ? sw : -sw))), '#14532d', { flash: f, stroke: false });
+      });
+      const b = M4.mul(root, M4.mul(M4.tr(0, 0.92, 0), M4.rx(0.18)));
+      emitMesh(GEO.torso, M4.mul(b, M4.sc(0.88, 0.92, 0.75)), '#166534', { flash: f, stroke: false });
+      emitMesh(GEO.head, M4.mul(b, M4.tr(0, 0.5, 0.06)), '#4ade80', { flash: f, stroke: false });
+      emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr(-0.07, 0.52, 0.28), M4.sc(0.06, 0.05, 0.04))), '#facc15', { emissive: 0.9, stroke: false });
+      emitMesh(GEO.box, M4.mul(b, M4.mul(M4.tr( 0.07, 0.52, 0.28), M4.sc(0.06, 0.05, 0.04))), '#facc15', { emissive: 0.9, stroke: false });
+      [-0.38, 0.38].forEach(sx => {
+        const a = M4.mul(b, M4.mul(M4.tr(sx, 0.12, 0.1), M4.rx(-1.1 + sw * 0.4)));
+        emitMesh(GEO.spearTip, M4.mul(a, M4.mul(M4.tr(0, -0.35, 0), M4.mul(M4.rx(Math.PI), M4.sc(0.8, 1.4, 0.5)))), '#f59e0b', { flash: f, spec: 0.95, stroke: false });
+      });
+    }
+
+    // =========================================================================
+    //  3D LANDMARKS FOR ALL 12 MAPS
+    // =========================================================================
+    function buildLandmark3D(type, x, z, idx) {
+      const m = M4.tr(x, 0, z);
+      if (type === 'yurt') {
+        emitMesh(GEO.yurtWall, M4.mul(m, M4.tr(0, 0.6, 0)), '#f5f5f4', { fogScale: 0.85, stroke: false });
+        emitMesh(GEO.yurtRoof, M4.mul(m, M4.tr(0, 1.18, 0)), '#e7e5e4', { fogScale: 0.85, stroke: false });
+        emitMesh(GEO.belt, M4.mul(m, M4.mul(M4.tr(0, 1.15, 0), M4.sc(4.65, 0.9, 4.65))), '#b91c1c', { fogScale: 0.85, stroke: false });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.48, 1.66), M4.sc(0.68, 0.96, 0.14))), '#78350f', { fogScale: 0.85, stroke: false });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 2.08, 0), M4.sc(0.55, 0.1, 0.55))), '#b45309', { fogScale: 0.85, stroke: false });
+      } else if (type === 'pine' || type === 'snow') {
+        emitMesh(GEO.limb, M4.mul(m, M4.mul(M4.tr(0, 0.5, 0), M4.sc(1.8, 2.2, 1.8))), '#5c2d16', { fogScale: 0.9, stroke: false });
+        const leaf = type === 'snow' ? '#e2e8f0' : '#15803d';
+        emitMesh(GEO.pine, M4.mul(m, M4.tr(0, 1.75, 0)), leaf, { fogScale: 0.9, stroke: false });
+        emitMesh(GEO.pine, M4.mul(m, M4.mul(M4.tr(0, 2.55, 0), M4.sc(0.75, 0.78, 0.75))), type === 'snow' ? '#ffffff' : '#16a34a', { fogScale: 0.9, stroke: false });
+      } else if (type === 'mazar' || type === 'palace') {
+        const col = type === 'palace' ? '#fef08a' : '#d6d3d1';
+        const domeCol = type === 'palace' ? '#f59e0b' : '#38bdf8';
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.9, 0), M4.sc(2.2, 1.8, 2.2))), col, { fogScale: 0.8, stroke: false });
+        emitMesh(GEO.mazarDome, M4.mul(m, M4.tr(0, 1.78, 0)), domeCol, { fogScale: 0.8, spec: type === 'palace' ? 0.9 : 0.45, stroke: false });
+        emitMesh(GEO.spire, M4.mul(m, M4.tr(0, 3.12, 0)), '#fde047', { fogScale: 0.8, spec: 0.9, stroke: false });
+        // Twin corner minarets & glowing arched doorway
+        [-1.08, 1.08].forEach(cx => {
+          emitMesh(GEO.torso, M4.mul(m, M4.mul(M4.tr(cx, 1.15, 1.05), M4.sc(0.45, 3.2, 0.45))), col, { fogScale: 0.8, stroke: false });
+          emitMesh(GEO.spire, M4.mul(m, M4.mul(M4.tr(cx, 2.38, 1.05), M4.sc(1.5, 1.3, 1.5))), domeCol, { fogScale: 0.8, stroke: false });
+        });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.62, 1.14), M4.sc(0.75, 1.22, 0.08))), '#1e1b4b', { fogScale: 0.8, stroke: false });
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 0.6, 1.18), M4.sc(0.28, 0.42, 0.04))), '#fbbf24', { emissive: 0.85, stroke: false });
+      } else if (type === 'balbal') {
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 1.0, 0), M4.sc(0.75, 2.0, 0.55))), '#78716c', { fogScale: 0.9, stroke: false });
+        emitMesh(GEO.head, M4.mul(m, M4.mul(M4.tr(0, 2.2, 0), M4.sc(1.5, 1.5, 1.2))), '#a8a29e', { fogScale: 0.9, stroke: false });
+      } else if (type === 'torch' || type === 'lava') {
+        emitMesh(GEO.torso, M4.mul(m, M4.mul(M4.tr(0, 0.9, 0), M4.sc(type === 'lava' ? 2.2 : 0.8, type === 'lava' ? 2.8 : 2.2, type === 'lava' ? 2.2 : 0.8))), '#44403c', { fogScale: 0.9, stroke: false });
+        const glow = type === 'lava' ? 2.1 : 1.75;
+        emitMesh(GEO.orb, M4.mul(m, M4.mul(M4.tr(0, glow, 0), M4.sc(1.3, 1.6, 1.3))), '#f97316', { emissive: 0.95, stroke: false });
+      } else {
+        emitMesh(GEO.rock, M4.mul(m, M4.mul(M4.tr(0, 0.4, 0), M4.sc(2.2, 1.2, 1.4))), curMap.mtn2, { fogScale: 0.95, stroke: false });
+      }
+    }
+
+    function buildFinishGate3D(x, time) {
+      const m = M4.tr(x, 0, 0);
+      [-2.8, 2.8].forEach(pz => {
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 2.0, pz), M4.sc(0.65, 4.0, 0.65))), '#92400e');
+        emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 4.1, pz), M4.sc(0.9, 0.35, 0.9))), '#fde047', { spec: 0.9 });
+      });
+      emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 3.85, 0), M4.sc(0.75, 0.6, 6.4))), '#f59e0b', { spec: 0.85 });
+      // Shimmering portal field
+      emitMesh(GEO.box, M4.mul(m, M4.mul(M4.tr(0, 1.85, 0), M4.sc(0.12, 3.4, 4.9))), '#fde047', { emissive: 0.85, stroke: false, alpha: 0.35 + Math.sin(time * 6) * 0.12 });
+    }
+
+    // =========================================================================
+    //  GAME STATE & LOOP
+    // =========================================================================
+    const STARS = Array.from({ length: 48 }, () => ({ x: Math.random(), y: Math.random() * 0.46, r: 0.8 + Math.random() * 1.6 }));
+    const WEATHER = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.9 }));
+
     let player, enemies = [], arrows = [], slashes = [], particles = [], texts = [], pickups = [];
-    let spawnCd = 0, shake = 0, hitstop = 0, runCoins = 0, boss = null, time = 0, camX = 0, levelLen = 2000;
+    let spawnCd = 0, shake = 0, hitstop = 0, runCoins = 0, boss = null, time = 0, worldCamX = 0, levelLen = 46;
+    let menuSpin = 0, menuDrag = false, menuLastX = 0;
     const joy = { active: false, id: null, x: 0, y: 0 };
     const keys = {};
 
@@ -274,163 +915,180 @@
       document.getElementById('langBtn').textContent = LANGS[langIdx].toUpperCase();
       document.getElementById('tTitle').textContent = d.title;
       document.getElementById('tSub').textContent = d.sub;
+      document.getElementById('tSpinHint').textContent = d.spin;
+      document.getElementById('lblDmg').textContent = d.dmg;
+      document.getElementById('lblSpd').textContent = d.spd;
+      document.getElementById('atkBtn').textContent = d.combo;
+      document.getElementById('jmpBtn').textContent = d.jump;
       document.getElementById('playBtn').textContent = `⚔️ ${d.fight} ${state.selectedLvl}`;
+      updateHeroCard();
     }
 
-    function renderCarousel() {
-      const stage = document.getElementById('carStage');
-      stage.innerHTML = HEROES.map((h, i) => {
-        let diff = (i - heroIdx + HEROES.length) % HEROES.length;
-        let cls = 'far';
-        if (diff === 0) cls = 'center';
-        else if (diff === 1) cls = 'right';
-        else if (diff === HEROES.length - 1) cls = 'left';
-        return `<div class="hero-avatar ${cls}" data-i="${i}">
-          <div class="avatar-ring" style="background:${h.color};color:${h.color}">${h.icon}</div>
-          <b style="font-size:12px;text-align:center;color:#fff">${h.name.split(' ')[0]}</b>
-          <span style="font-size:10px;color:#fde68a">${h.weapon.split(' ')[0]}</span>
-        </div>`;
-      }).join('');
-      stage.querySelectorAll('.hero-avatar').forEach(el => el.onclick = () => { heroIdx = +el.dataset.i; persist(); renderCarousel(); });
-      const h = curHero();
+    function updateHeroCard() {
+      const d = I18N[LANGS[langIdx]], h = curHero(), lv = heroLv(h.id);
+      const upCost = 60 + lv * 45;
+      document.getElementById('menuCoins').textContent = state.coins;
       document.getElementById('selName').textContent = h.name;
       document.getElementById('selWeapon').textContent = h.weapon;
-      document.getElementById('stHp').style.width = `${Math.round((h.hp / 190) * 100)}%`;
-      document.getElementById('stDmg').style.width = `${Math.round((h.dmg / 40) * 100)}%`;
-      document.getElementById('stSpd').style.width = `${Math.round((h.spd / 4.8) * 100)}%`;
+      document.getElementById('selLvlTag').textContent = `${d.heroLvl} ${lv}`;
+      document.getElementById('stHpN').textContent = h.hp;
+      document.getElementById('stDmgN').textContent = h.dmg;
+      document.getElementById('stSpdN').textContent = h.spd;
+      document.getElementById('stHp').style.width = `${Math.min(100, (h.hp / 280) * 100)}%`;
+      document.getElementById('stDmg').style.width = `${Math.min(100, (h.dmg / 65) * 100)}%`;
+      document.getElementById('stSpd').style.width = `${Math.min(100, (h.spd / 5.2) * 100)}%`;
+      document.getElementById('upgBtn').textContent = `${d.upg} ($${upCost})`;
+      document.getElementById('upgBtn').onclick = () => {
+        if (state.coins >= upCost) {
+          state.coins -= upCost; state.heroUp[h.id] = lv + 1;
+          persist(); SFX.win(); updateHeroCard();
+        }
+      };
     }
 
     function renderMenu() {
-      document.getElementById('menuCoins').textContent = state.coins;
-      document.getElementById('coinTxt').textContent = state.coins;
-      renderCarousel();
+      curMap = MAPS[Math.max(0, Math.min(MAPS.length - 1, state.selectedLvl - 1))];
+      curFogRgb = hexToRgb(curMap.fog); curLight = curMap.light;
       let lv = '';
       for (let i = 1; i <= 12; i++) {
         const isBoss = i % 3 === 0, locked = i > state.unlockedLvl;
         lv += `<button class="lvl-btn ${isBoss?'boss':''} ${i===state.selectedLvl?'active':''}" data-l="${i}" ${locked?'disabled':''}>${isBoss?'🐉':''}${i}</button>`;
       }
       document.getElementById('levelGrid').innerHTML = lv;
-      document.querySelectorAll('.lvl-btn').forEach(el => el.onclick = () => { state.selectedLvl = +el.dataset.l; renderMenu(); applyLang(); });
+      document.querySelectorAll('.lvl-btn').forEach(el => el.onclick = () => {
+        SFX.ui(); state.selectedLvl = +el.dataset.l; renderMenu();
+      });
       applyLang();
     }
 
     function startLevel(lvl) {
-      resize();
+      SFX.ui(); SFX.init();
       state.selectedLvl = lvl; state.screen = 'play';
+      curMap = MAPS[Math.max(0, Math.min(MAPS.length - 1, lvl - 1))];
+      curFogRgb = hexToRgb(curMap.fog); curLight = curMap.light;
       const h = curHero();
-      player = { x: W * 0.28, z: (roadTop + roadBot) * 0.55, yOff: 0, vy: 0, worldX: 0, face: 1, hp: h.hp, maxHp: h.hp, atkCd: 0, swing: 0, combo: 0, comboTimer: 0, invuln: 0, ult: 0, walk: 0 };
+      player = { x: 0, y: 0, z: 0, vy: 0, face: 1, hp: h.hp, maxHp: h.hp, atkCd: 0, swing: 0, combo: 0, comboTimer: 0, invuln: 0, ult: 0, walk: 0, moving: false };
       enemies = []; arrows = []; slashes = []; particles = []; texts = []; pickups = []; boss = null;
-      levelLen = 1900 + lvl * 350; spawnCd = 20; runCoins = 0; shake = 0; hitstop = 0; camX = 0;
+      levelLen = 42 + lvl * 6; spawnCd = 30; runCoins = 0; shake = 0; hitstop = 0; worldCamX = 0;
       document.getElementById('lvlBadge').textContent = `УР. ${lvl}`;
+      document.getElementById('mapTag').textContent = curMap.name;
       document.getElementById('menuOverlay').classList.add('hidden');
       document.getElementById('endOverlay').classList.add('hidden');
-      document.getElementById('joystick').classList.remove('hidden');
-      document.getElementById('actBar').classList.remove('hidden');
+      ['gameHud','mapTag','joystick','actBar'].forEach(i => document.getElementById(i).classList.remove('hidden'));
       document.getElementById('bossBar').classList.add('hidden');
       updateHud();
     }
 
+    function backToMenu() {
+      SFX.ui(); state.screen = 'menu';
+      ['gameHud','mapTag','joystick','actBar','bossBar','endOverlay'].forEach(i => document.getElementById(i).classList.add('hidden'));
+      document.getElementById('menuOverlay').classList.remove('hidden');
+      renderMenu();
+    }
+
     function spawnEnemy(isBoss = false) {
-      const lvl = state.selectedLvl, z = roadTop + 18 + Math.random() * (roadBot - roadTop - 32);
+      const lvl = state.selectedLvl;
+      const z = (Math.random() - 0.5) * 4.2;
       if (isBoss) {
-        boss = { x: W + 45, z: (roadTop + roadBot) / 2, r: 42, hp: 340 + lvl * 95, maxHp: 340 + lvl * 95, spd: 1.5, dmg: 18 + lvl * 2, type: 'dragon', name: lvl === 12 ? 'ҰЛЫ АЙДАҺАР' : 'АЙДАҺАР', hitFlash: 0, atkCd: 0, phase: 0 };
+        boss = { x: player.x + 11.5, y: 0, z: 0, face: -1, hp: 360 + lvl * 95, maxHp: 360 + lvl * 95, spd: 2.3, dmg: 18 + lvl * 2, type: 'dragon', name: lvl === 12 ? 'ҰЛЫ АЙДАҺАР' : 'АЙДАҺАР', hitFlash: 0, atkCd: 0, phase: 0 };
         enemies.push(boss);
         document.getElementById('bossBar').classList.remove('hidden');
         document.getElementById('bossName').textContent = boss.name;
         return;
       }
       const r = Math.random();
-      let type = 'zhez', hp = 42 + lvl * 10, spd = 1.85 + lvl * 0.05, rad = 22, dmg = 8 + lvl;
-      if (r > 0.78) { type = 'dau'; hp = 100 + lvl * 18; spd = 1.1 + lvl * 0.04; rad = 32; dmg = 16 + lvl; }
-      else if (r > 0.5) { type = 'albasty'; hp = 48 + lvl * 10; spd = 1.55 + lvl * 0.05; rad = 22; dmg = 11 + lvl; }
-      enemies.push({ x: Math.random() < 0.28 ? -30 : W + 30, z, r: rad, hp, maxHp: hp, spd, dmg, type, hitFlash: 0, atkCd: 0, phase: Math.random() * 6 });
+      const side = Math.random() < 0.25 ? -9.5 : 10.5;
+      let type = 'zhez', hp = 42 + lvl * 11, spd = 2.6 + lvl * 0.08, dmg = 8 + lvl;
+      if (r > 0.78) { type = 'dau'; hp = 105 + lvl * 20; spd = 1.6 + lvl * 0.05; dmg = 16 + lvl; }
+      else if (r > 0.52) { type = 'albasty'; hp = 50 + lvl * 11; spd = 2.2 + lvl * 0.07; dmg = 11 + lvl; }
+      enemies.push({ x: player.x + side, y: 0, z, face: side > 0 ? -1 : 1, hp, maxHp: hp, spd, dmg, type, hitFlash: 0, atkCd: 0, phase: Math.random() * 6 });
     }
 
-    function burst(x, y, color, n = 8) {
-      for (let i = 0; i < n; i++) particles.push({ x, y, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 6 - 1, life: 1, color, r: 2 + Math.random() * 3.5 });
+    function spawnFx3D(x, y, z, color, n = 10) {
+      for (let i = 0; i < n; i++) {
+        particles.push({ x, y, z, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 4, vz: (Math.random() - 0.5) * 3, life: 1, color, sz: 4 + Math.random() * 4 });
+      }
     }
 
-    function damageEnemy(e, amt, kb = 20, label = '') {
+    function dmgEnemy(e, amt, kb, label = '') {
       e.hp -= amt; e.hitFlash = 6;
       e.x += (e.x >= player.x ? 1 : -1) * kb;
-      texts.push({ x: e.x, y: e.z - e.r - 18, t: label || `-${amt}`, life: 1, color: label ? '#fbbf24' : '#fef08a', big: !!label });
-      burst(e.x, e.z - 22, '#fbbf24', 6);
+      texts.push({ x: e.x, y: 2.3, z: e.z, t: label || `-${amt}`, color: label ? '#fde047' : '#fef08a', big: !!label, life: 1 });
+      spawnFx3D(e.x, 1.3, e.z, '#fbbf24', 7);
       if (e.hp <= 0) {
-        runCoins += e.type === 'dragon' ? 140 : e.type === 'dau' ? 28 : 10;
-        player.ult = Math.min(100, player.ult + (e.type === 'dragon' ? 45 : 14));
-        burst(e.x, e.z - 22, e.type === 'dragon' ? '#ef4444' : '#a855f7', 14);
-        if (Math.random() < 0.16) pickups.push({ x: e.x, z: e.z, life: 420 });
+        runCoins += e.type === 'dragon' ? 140 : e.type === 'dau' ? 28 : 12;
+        player.ult = Math.min(100, player.ult + (e.type === 'dragon' ? 45 : 15));
+        spawnFx3D(e.x, 1.2, e.z, e.type === 'dragon' ? '#ef4444' : '#c084fc', 16);
+        if (Math.random() < 0.18) pickups.push({ x: e.x, z: e.z, life: 450 });
       }
     }
 
     function attack() {
       if (!player || state.screen !== 'play' || player.atkCd > 0) return;
       const h = curHero();
-      player.combo = (player.combo % 3) + 1;
-      player.comboTimer = 38;
-      const isFinisher = player.combo === 3;
-      player.atkCd = isFinisher ? 22 : 12;
-      player.swing = 1;
+      player.combo = (player.combo % 3) + 1; player.comboTimer = 38;
+      const fin = player.combo === 3;
+      player.atkCd = fin ? 0.34 : 0.19; player.swing = 1;
+      SFX.slash(fin);
       if (h.type === 'bow') {
-        arrows.push({ x: player.x + player.face * 22, z: player.z, vx: player.face * 10, dmg: h.dmg * (isFinisher ? 1.6 : 1), life: 48 });
+        arrows.push({ x: player.x + player.face * 0.8, y: 1.35, z: player.z, vx: player.face * 17, dmg: Math.round(h.dmg * (fin ? 1.65 : 1)), life: 1.0 });
         return;
       }
-      slashes.push({ x: player.x + player.face * 24, y: player.z - 32 + player.yOff, face: player.face, r: h.range * (isFinisher ? 1.35 : 1), finisher: isFinisher, color: isFinisher ? '#fde047' : h.color, life: 1 });
+      slashes.push({ x: player.x + player.face * 1.1, y: 1.3 + player.y, z: player.z, face: player.face, r: h.range * (fin ? 1.25 : 1), color: fin ? '#fde047' : h.trim, fin, life: 1 });
       let hit = false;
       for (const e of enemies) {
         const dx = e.x - player.x, dz = Math.abs(e.z - player.z);
-        if (Math.abs(dx) <= h.range + e.r + (isFinisher ? 24 : 0) && dz < 42 && (dx * player.face >= -28)) {
-          damageEnemy(e, Math.round(h.dmg * (isFinisher ? 1.9 : 1)), isFinisher ? 44 : 16, isFinisher ? 'SMASH!' : '');
+        if (Math.abs(dx) <= h.range + (e.type === 'dragon' ? 1.4 : 0.5) && dz < 1.65 && (dx * player.face >= -0.8)) {
+          dmgEnemy(e, Math.round(h.dmg * (fin ? 1.9 : 1)), fin ? 1.35 : 0.48, fin ? 'SMASH!' : '');
           hit = true;
         }
       }
-      if (hit) { shake = Math.max(shake, isFinisher ? 9 : 4); if (isFinisher) hitstop = 4; }
+      if (hit) { SFX.hit(fin); shake = Math.max(shake, fin ? 10 : 4); if (fin) hitstop = 0.06; }
     }
 
-    function jump() { if (player && player.yOff === 0) player.vy = -12; }
+    function jump() { if (player && player.y === 0) { player.vy = 9.5; SFX.jump(); } }
     function useUlt() {
       if (!player || player.ult < 100 || state.screen !== 'play') return;
-      player.ult = 0; shake = 12; hitstop = 5;
-      const h = curHero();
-      slashes.push({ x: player.x, y: player.z - 28, face: 1, r: 195, type: 'ring', color: h.color, life: 1 });
-      enemies.forEach(e => { if (Math.abs(e.x - player.x) < 230) damageEnemy(e, h.dmg * 2.8, 52, 'ҚАЗАҚША!'); });
-      burst(player.x, player.z - 28, h.color, 26);
+      player.ult = 0; shake = 14; hitstop = 0.08; SFX.ult();
+      const h = curHero(), d = I18N[LANGS[langIdx]];
+      slashes.push({ x: player.x, y: 1.0, z: player.z, r: 5.5, color: h.trim, ring: true, life: 1 });
+      enemies.forEach(e => { if (Math.hypot(e.x - player.x, e.z - player.z) < 6.5) dmgEnemy(e, Math.round(h.dmg * 2.8), 1.8, d.ultWord); });
+      spawnFx3D(player.x, 1.3, player.z, h.trim, 24);
     }
 
     function finish(win) {
       state.screen = 'end';
       const d = I18N[LANGS[langIdx]];
-      document.getElementById('joystick').classList.add('hidden');
-      document.getElementById('actBar').classList.add('hidden');
+      if (win) SFX.win();
+      ['joystick','actBar'].forEach(i => document.getElementById(i).classList.add('hidden'));
       document.getElementById('endOverlay').classList.remove('hidden');
       document.getElementById('endTitle').textContent = win ? d.win : d.lose;
-      state.lastReward = win ? (50 + state.selectedLvl * 20 + runCoins) : Math.floor(runCoins / 2);
+      state.lastReward = win ? (60 + state.selectedLvl * 25 + runCoins) : Math.floor(runCoins / 2);
       state.coins += state.lastReward;
       if (win && state.selectedLvl >= state.unlockedLvl && state.unlockedLvl < 12) state.unlockedLvl++;
       persist();
-      document.getElementById('endDesc').textContent = `+$${state.lastReward} · ${curHero().name}`;
+      document.getElementById('endDesc').textContent = `+$${state.lastReward} · ${curHero().name} · ${curMap.name}`;
       const ad = document.getElementById('endAdBtn');
       ad.textContent = win ? d.x2 : d.revive; ad.disabled = false;
       ad.onclick = () => {
-        if (win) { state.coins += state.lastReward; persist(); ad.disabled = true; ad.textContent = `✓ +$${state.lastReward}`; }
+        if (win) { state.coins += state.lastReward; persist(); SFX.win(); ad.disabled = true; ad.textContent = `✓ +$${state.lastReward}`; }
         else startLevel(state.selectedLvl);
       };
       document.getElementById('endNextBtn').textContent = win && state.selectedLvl < 12 ? d.next : d.retry;
       document.getElementById('endNextBtn').onclick = () => startLevel(win && state.selectedLvl < 12 ? state.selectedLvl + 1 : state.selectedLvl);
-      document.getElementById('endMenuBtn').onclick = () => {
-        document.getElementById('endOverlay').classList.add('hidden');
-        document.getElementById('menuOverlay').classList.remove('hidden');
-        renderMenu();
-      };
+      document.getElementById('endMenuBtn').onclick = backToMenu;
     }
 
     function updateHud() {
       if (!player) return;
+      const d = I18N[LANGS[langIdx]];
       document.getElementById('hpFill').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
       document.getElementById('hpTxt').textContent = Math.max(0, Math.round(player.hp));
-      document.getElementById('progTxt').textContent = `${Math.min(100, Math.round((player.worldX / levelLen) * 100))}%`;
+      document.getElementById('progTxt').textContent = `${Math.min(100, Math.max(0, Math.round((player.x / levelLen) * 100)))}%`;
       document.getElementById('coinTxt').textContent = state.coins + runCoins;
+      const uBtn = document.getElementById('ultBtn');
       document.getElementById('ultTxt').textContent = player.ult >= 100 ? 'OK!' : `${Math.floor(player.ult)}%`;
+      uBtn.classList.toggle('ready', player.ult >= 100);
       if (boss && boss.hp > 0) {
         const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
         document.getElementById('bossFill').style.width = pct + '%';
@@ -438,58 +1096,57 @@
       } else document.getElementById('bossBar').classList.add('hidden');
     }
 
-    function update() {
-      time += 0.016;
-      if (state.screen !== 'play') { camX += 0.4; return; }
-      if (hitstop > 0) { hitstop--; return; }
+    let lastTs = performance.now();
+    function update(dt) {
+      time += dt;
+      if (state.screen !== 'play') {
+        if (!menuDrag) menuSpin += dt * 0.72;
+        return;
+      }
+      if (hitstop > 0) { hitstop -= dt; return; }
       const h = curHero();
       let vx = (keys['KeyD']||keys['ArrowRight']?1:0) - (keys['KeyA']||keys['ArrowLeft']?1:0);
       let vz = (keys['KeyS']||keys['ArrowDown']?1:0) - (keys['KeyW']||keys['ArrowUp']?1:0);
       if (joy.active && Math.hypot(joy.x, joy.y) > 0.1) { vx = joy.x; vz = joy.y; }
-
-      if (Math.abs(vx) > 0.05) {
-        const dx = vx * h.spd;
-        player.worldX = Math.max(0, player.worldX + dx);
-        player.face = vx >= 0 ? 1 : -1; player.walk += 0.28;
-        if (vx > 0 && player.x >= W * 0.44) {
-          camX += dx;
-          enemies.forEach(e => e.x -= dx); arrows.forEach(a => a.x -= dx);
-          particles.forEach(p => p.x -= dx); texts.forEach(t => t.x -= dx); pickups.forEach(p => p.x -= dx);
-        } else {
-          player.x = Math.max(24, Math.min(W - 24, player.x + dx));
-        }
+      player.moving = Math.hypot(vx, vz) > 0.08;
+      if (player.moving) {
+        player.x = Math.max(-2, Math.min(levelLen + 1, player.x + vx * h.spd * dt));
+        player.z = Math.max(-2.6, Math.min(2.6, player.z + vz * h.spd * 0.75 * dt));
+        if (Math.abs(vx) > 0.05) player.face = vx >= 0 ? 1 : -1;
+        player.walk += dt * 11;
       }
-      if (Math.abs(vz) > 0.05) {
-        player.z = Math.max(roadTop + 14, Math.min(roadBot - 10, player.z + vz * h.spd * 0.72));
-        player.walk += 0.2;
-      }
-      if (player.worldX >= levelLen) { finish(true); return; }
+      if (player.x >= levelLen) { finish(true); return; }
 
-      // Jump physics
-      if (player.yOff < 0 || player.vy < 0) {
-        player.vy += 0.7; player.yOff += player.vy;
-        if (player.yOff >= 0) { player.yOff = 0; player.vy = 0; }
+      if (player.y > 0 || player.vy > 0) {
+        player.vy -= 26 * dt; player.y += player.vy * dt;
+        if (player.y <= 0) { player.y = 0; player.vy = 0; }
       }
-      if (player.atkCd > 0) player.atkCd--;
-      if (player.swing > 0) player.swing = Math.max(0, player.swing - 0.15);
-      if (player.comboTimer > 0) player.comboTimer--; else player.combo = 0;
-      if (player.invuln > 0) player.invuln--;
-      if (shake > 0.3) shake *= 0.82;
+      if (player.atkCd > 0) player.atkCd -= dt;
+      if (player.swing > 0) player.swing = Math.max(0, player.swing - dt * 5.2);
+      if (player.comboTimer > 0) player.comboTimer -= dt * 60; else player.combo = 0;
+      if (player.invuln > 0) player.invuln -= dt;
+      if (shake > 0.2) shake *= 0.85; else shake = 0;
 
-      // Infinite spawning
-      spawnCd--;
-      if (spawnCd <= 0 && enemies.length < 8) { spawnEnemy(false); spawnCd = Math.max(26, 68 - state.selectedLvl * 2); }
-      if (state.selectedLvl % 3 === 0 && !boss && player.worldX >= levelLen * 0.72) spawnEnemy(true);
+      // Smooth 3D camera tracking
+      worldCamX += ((player.x + player.face * 1.4) - worldCamX) * Math.min(1, dt * 4.8);
+
+      // Infinite enemy waves until finish
+      spawnCd -= dt * 60;
+      if (spawnCd <= 0 && enemies.length < 7) { spawnEnemy(false); spawnCd = Math.max(30, 74 - state.selectedLvl * 2.5); }
+      if (state.selectedLvl % 3 === 0 && !boss && player.x >= levelLen * 0.72) spawnEnemy(true);
 
       for (const e of enemies) {
-        e.phase += 0.08;
+        e.phase += dt * 3;
         const dx = player.x - e.x, dz = player.z - e.z, d = Math.hypot(dx, dz) || 1;
-        e.x += (dx / d) * e.spd; e.z += (dz / d) * e.spd * 0.6;
+        e.face = dx >= 0 ? 1 : -1;
+        e.x += (dx / d) * e.spd * dt;
+        e.z += (dz / d) * e.spd * 0.68 * dt;
         if (e.hitFlash > 0) e.hitFlash--;
-        if (e.atkCd > 0) e.atkCd--;
-        if (Math.abs(dx) < e.r + 18 && Math.abs(dz) < 28 && player.yOff > -28 && e.atkCd <= 0 && player.invuln <= 0) {
-          player.hp -= e.dmg; e.atkCd = 46; player.invuln = 18; shake = 7;
-          burst(player.x, player.z - 28, '#e11d48', 8);
+        if (e.atkCd > 0) e.atkCd -= dt;
+        const hitR = e.type === 'dragon' ? 1.85 : e.type === 'dau' ? 1.15 : 0.85;
+        if (Math.abs(dx) < hitR && Math.abs(dz) < 0.95 && player.y < 0.85 && e.atkCd <= 0 && player.invuln <= 0) {
+          player.hp -= e.dmg; e.atkCd = 0.85; player.invuln = 0.45; shake = 8; SFX.hurt();
+          spawnFx3D(player.x, 1.2, player.z, '#e11d48', 10);
           if (player.hp <= 0) { updateHud(); finish(false); return; }
         }
       }
@@ -498,179 +1155,284 @@
 
       pickups.forEach(p => {
         p.life--;
-        if (Math.abs(p.x - player.x) < 28 && Math.abs(p.z - player.z) < 28) {
-          player.hp = Math.min(player.maxHp, player.hp + 38); p.life = 0;
-          texts.push({ x: player.x, y: player.z - 55, t: '+38 HP', life: 1, color: '#4ade80', big: true });
+        if (Math.hypot(p.x - player.x, p.z - player.z) < 1.1) {
+          player.hp = Math.min(player.maxHp, player.hp + 40); p.life = 0; SFX.win();
+          texts.push({ x: player.x, y: 2.6, z: player.z, t: '+40 HP', color: '#4ade80', big: true, life: 1 });
         }
       });
       pickups = pickups.filter(p => p.life > 0);
 
       arrows.forEach(a => {
-        a.x += a.vx; a.life--;
+        a.x += a.vx * dt; a.life -= dt;
         for (const e of enemies) {
-          if (Math.abs(e.x - a.x) < e.r + 10 && Math.abs(e.z - a.z) < 34) { damageEnemy(e, a.dmg, 14); a.life = 0; break; }
+          if (Math.abs(e.x - a.x) < 1.0 && Math.abs(e.z - a.z) < 1.3) { dmgEnemy(e, a.dmg, 0.5); a.life = 0; break; }
         }
       });
       arrows = arrows.filter(a => a.life > 0);
-      slashes.forEach(s => s.life -= 0.16); slashes = slashes.filter(s => s.life > 0);
-      particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life -= 0.05; }); particles = particles.filter(p => p.life > 0);
-      texts.forEach(t => { t.y -= 1.0; t.life -= 0.03; }); texts = texts.filter(t => t.life > 0);
+      slashes.forEach(s => s.life -= dt * 5.0); slashes = slashes.filter(s => s.life > 0);
+      particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 14 * dt; p.life -= dt * 2.2; });
+      particles = particles.filter(p => p.life > 0);
+      texts.forEach(t => { t.y += dt * 1.8; t.life -= dt * 1.4; }); texts = texts.filter(t => t.life > 0);
       updateHud();
     }
 
-    function drawMountains(offset, color, peakH, step, baseY) {
-      ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = -step; x <= W + step; x += step) {
-        const px = x - (offset % step);
-        ctx.lineTo(px, baseY - peakH * (0.65 + 0.35 * Math.sin(x * 0.02 + offset * 0.002)));
-        ctx.lineTo(px + step / 2, baseY - peakH * 0.32);
+    // =========================================================================
+    //  DRAW SKY, 3D TERRAIN, 3D ENTITIES & FX
+    // =========================================================================
+    function drawSkyAndWeather() {
+      const grad = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+      grad.addColorStop(0, curMap.skyT); grad.addColorStop(0.55, curMap.skyM); grad.addColorStop(1, curMap.skyB);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      // Fill lower half with deep turf fallback
+      ctx.fillStyle = curMap.turf; ctx.fillRect(0, H * 0.54, W, H * 0.46);
+
+      if (curMap.weather === 'stars') {
+        ctx.fillStyle = '#fff';
+        STARS.forEach(s => {
+          ctx.globalAlpha = 0.35 + 0.55 * Math.sin(time * 2.2 + s.x * 22);
+          ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
       }
-      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+      // Sun / Moon halo
+      const sx = W * 0.72, sy = H * 0.22;
+      const halo = ctx.createRadialGradient(sx, sy, 12, sx, sy, 92);
+      halo.addColorStop(0, curMap.sun); halo.addColorStop(0.35, curMap.sun + '88'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, 92, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = curMap.sun; ctx.beginPath(); ctx.arc(sx, sy, 28, 0, Math.PI * 2); ctx.fill();
     }
 
-    function drawBatyr() {
-      const h = curHero(), bob = Math.sin(player.walk) * 2.5, py = player.z + player.yOff;
-      ctx.save(); ctx.translate(player.x, player.z);
-      ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(0, 4, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.save(); ctx.translate(player.x, py); ctx.scale(player.face, 1);
-      ctx.fillStyle = h.cape; ctx.beginPath(); ctx.moveTo(-6, -42 + bob); ctx.quadraticCurveTo(-28, -28 + Math.sin(time * 8) * 5, -24, -6); ctx.lineTo(-4, -14); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#1e293b'; ctx.fillRect(-8 + Math.sin(player.walk) * 5, -18, 7, 18); ctx.fillRect(2 - Math.sin(player.walk) * 5, -18, 7, 18);
-      ctx.fillStyle = player.invuln > 0 && Math.floor(time * 20) % 2 === 0 ? '#fff' : h.color;
-      ctx.fillRect(-11, -44 + bob, 22, 28); ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 1.5; ctx.strokeRect(-11, -44 + bob, 22, 28);
-      ctx.fillStyle = '#fcd34d'; ctx.beginPath(); ctx.arc(0, -52 + bob, 9, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(-10, -54 + bob); ctx.lineTo(0, -72 + bob); ctx.lineTo(10, -54 + bob); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(-2, -77 + bob, 4, 6);
-      ctx.save(); ctx.translate(6, -34 + bob); ctx.rotate(-0.4 + player.swing * 1.5);
-      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = h.type === 'mace' ? 5 : 4;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(h.type === 'spear' ? 54 : 38, 0); ctx.stroke();
-      if (h.type === 'mace') { ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(38, 0, 8, 0, Math.PI * 2); ctx.fill(); }
-      ctx.restore(); ctx.restore();
+    function drawRoad3D(centerX) {
+      // Layered 3D mountain silhouettes blended toward horizon
+      const drawRange = (distZ, col, hBase, step) => {
+        for (let i = -3; i <= 5; i++) {
+          const mx = Math.floor((centerX + i * step) / step) * step;
+          const pk = hBase * (0.72 + 0.36 * Math.sin(mx * 0.47));
+          const p0 = project(mx - step * 0.9, -0.3, distZ);
+          const p1 = project(mx, pk, distZ);
+          const p2 = project(mx + step * 0.9, -0.3, distZ);
+          if (p0 && p1 && p2) {
+            tris.push({ pts: [p0, p1, p2], z: p0[2] + 8, fill: col, stroke: null, alpha: 1 });
+          }
+        }
+      };
+      drawRange(-18, curMap.mtn1, 6.8, 6.5);
+      drawRange(-11, curMap.mtn2, 3.8, 5.2);
+
+      // Seamless tiled 3D steppe road
+      const tileW = 2.8, startX = Math.floor((centerX - 18) / tileW) * tileW;
+      for (let tx = startX; tx < centerX + 20; tx += tileW) {
+        const idx = Math.round(tx / tileW);
+        const rCol = idx % 2 === 0 ? curMap.road : curMap.road2;
+        const p1 = project(tx - 0.03, 0, -3.5), p2 = project(tx + tileW + 0.03, 0, -3.5);
+        const p3 = project(tx + tileW + 0.03, 0, 3.5), p4 = project(tx - 0.03, 0, 3.5);
+        if (p1 && p2 && p3 && p4) {
+          tris.push({ pts: [p1, p2, p3, p4], z: 100, fill: rCol, stroke: null, alpha: 1 });
+        }
+        // Subtle steppe stone paver along center
+        if (idx % 2 === 0) {
+          const s1 = project(tx + 0.5, 0.01, -0.32), s2 = project(tx + 1.9, 0.01, -0.32);
+          const s3 = project(tx + 1.9, 0.01, 0.32), s4 = project(tx + 0.5, 0.01, 0.32);
+          if (s1 && s2 && s3 && s4) {
+            tris.push({ pts: [s1, s2, s3, s4], z: 98, fill: 'rgba(255,245,220,0.12)', stroke: null, alpha: 1 });
+          }
+        }
+        // Far turf band
+        const f1 = project(tx - 0.03, 0, -11), f2 = project(tx + tileW + 0.03, 0, -11);
+        if (f1 && f2 && p1 && p2) {
+          tris.push({ pts: [f1, f2, p2, p1], z: 105, fill: curMap.turf, stroke: null, alpha: 1 });
+        }
+        // Foreground border
+        const b1 = project(tx - 0.03, 0, 8.5), b2 = project(tx + tileW + 0.03, 0, 8.5);
+        if (b1 && b2 && p3 && p4) {
+          tris.push({ pts: [p4, p3, b2, b1], z: 95, fill: curMap.turf, stroke: null, alpha: 1 });
+        }
+      }
     }
 
-    function drawEnemy(e) {
-      ctx.save(); ctx.translate(e.x, e.z);
-      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(0, 4, e.r * 0.85, 6, 0, 0, Math.PI * 2); ctx.fill();
-      const hit = e.hitFlash > 0;
-      if (e.type === 'dragon') {
-        ctx.translate(0, Math.sin(e.phase) * 10 - 20);
-        ctx.fillStyle = hit ? '#fff' : '#991b1b';
-        ctx.beginPath(); ctx.moveTo(-12, -20); ctx.lineTo(-56, -54 + Math.sin(time * 9) * 16); ctx.lineTo(-30, 0); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(0, -14, 34, 24, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(-18, -22, 4, 0, Math.PI * 2); ctx.fill();
-      } else if (e.type === 'dau') {
-        ctx.fillStyle = hit ? '#fff' : '#7c2d12'; ctx.fillRect(-20, -56, 40, 56);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(-12, -46, 6, 4); ctx.fillRect(6, -46, 6, 4);
-      } else if (e.type === 'albasty') {
-        ctx.fillStyle = hit ? '#fff' : '#6d28d9'; ctx.beginPath(); ctx.arc(0, -28 + Math.sin(e.phase) * 8, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fde047'; ctx.fillRect(-6, -32 + Math.sin(e.phase) * 8, 4, 4); ctx.fillRect(2, -32 + Math.sin(e.phase) * 8, 4, 4);
-      } else {
-        ctx.fillStyle = hit ? '#fff' : '#166534'; ctx.fillRect(-12, -38, 24, 38);
-        ctx.fillStyle = '#f59e0b'; ctx.fillRect(-20, -24, 10, 4); ctx.fillRect(10, -24, 10, 4);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(-6, -32, 3, 3); ctx.fillRect(3, -32, 3, 3);
-      }
-      if (e.hp < e.maxHp && e.type !== 'dragon') {
-        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-16, -e.r - 36, 32, 4);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(-16, -e.r - 36, 32 * (e.hp / e.maxHp), 4);
-      }
-      ctx.restore();
+    function drawWeatherOverlay() {
+      const w = curMap.weather;
+      if (w === 'stars') return;
+      ctx.fillStyle = w === 'snow' ? '#ffffff' : w === 'ember' ? '#fb923c' : '#fde68a';
+      WEATHER.forEach((p, i) => {
+        const x = ((p.x * W - time * (w === 'sand' ? 140 : 28) * p.s) % W + W) % W;
+        const y = ((p.y * H + time * (w === 'ember' ? -55 : w === 'snow' ? 48 : 8) * p.s) % H + H) % H;
+        ctx.globalAlpha = w === 'snow' ? 0.72 : 0.48;
+        ctx.beginPath(); ctx.arc(x, y, w === 'snow' ? 2.4 : 1.7, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
     }
 
     function draw() {
-      const b = BIOMES[Math.max(0, Math.min(BIOMES.length - 1, state.selectedLvl - 1))];
-      ctx.save();
-      if (shake > 0.3) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-      const sky = ctx.createLinearGradient(0, 0, 0, roadTop);
-      sky.addColorStop(0, b.skyTop); sky.addColorStop(0.55, b.skyMid); sky.addColorStop(1, b.skyBot);
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-      if (b.stars) {
-        ctx.fillStyle = '#fff';
-        STARS.forEach(s => { ctx.globalAlpha = 0.4 + 0.5 * Math.sin(time * 2 + s.x * 20); ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill(); });
-        ctx.globalAlpha = 1;
-      }
-      ctx.fillStyle = b.sun; ctx.shadowColor = b.sun; ctx.shadowBlur = 30;
-      ctx.beginPath(); ctx.arc(W * 0.72, H * 0.18, 34, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-      drawMountains(camX * 0.2, b.mtn1, 130, 110, roadTop - 16);
-      drawMountains(camX * 0.45, b.mtn2, 80, 90, roadTop - 2);
+      tris.length = 0;
+      const isMenu = state.screen === 'menu';
+      const shX = shake > 0 ? (Math.random() - 0.5) * shake * 0.03 : 0;
+      const shY = shake > 0 ? (Math.random() - 0.5) * shake * 0.03 : 0;
 
-      // Unique scrolling landmark prop per level
-      const propEmojis = { yurt: '⛺', pine: '🌲', mazar: '🕌', dune: '🏜️', balbal: '🗿', torch: '🔥', snow: '🏔️', reed: '🌾', lava: '🌋' };
-      const pe = propEmojis[b.prop] || '⛺';
-      ctx.font = '32px sans-serif'; ctx.textAlign = 'center';
-      for (let i = 0; i < 4; i++) {
-        const px = ((i * 150 - camX * 0.55) % (W + 180) + W + 180) % (W + 180) - 40;
-        ctx.globalAlpha = 0.78;
-        ctx.fillText(pe, px, roadTop - 2);
+      if (isMenu) {
+        // LIVE 3D Battletoads Hero Select Turntable!
+        cam.x = 0; cam.y = 2.05; cam.z = 7.2; cam.tx = 0; cam.ty = 0.85; cam.tz = 0;
+        cam.fov = Math.min(W * 1.18, H * 0.72);
+        updateCamMat();
+        drawSkyAndWeather();
+        drawRoad3D(0);
+        // Background 3D landmarks framing the hero podium
+        buildLandmark3D(curMap.prop, -4.6, -5.8, 0);
+        buildLandmark3D(curMap.prop,  4.8, -6.2, 1);
+
+        // Glowing carved 3D Pedestal for selected hero
+        emitMesh(GEO.belt, M4.mul(M4.tr(0, 0.14, 0), M4.sc(3.8, 2.2, 3.8)), '#78350f', { spec: 0.4, stroke: false });
+        emitMesh(GEO.belt, M4.mul(M4.tr(0, 0.32, 0), M4.sc(3.25, 0.7, 3.25)), '#fbbf24', { spec: 0.9, emissive: 0.25, stroke: false });
+
+        // Center spinning 3D batyr
+        buildBatyr3D(curHero(), 0, 0.36, 0.2, menuSpin, { time, scale: 1.12, menu: true });
+        // Left & right neighboring 3D batyrs (Battletoads carousel!)
+        const prevH = HEROES[(heroIdx - 1 + HEROES.length) % HEROES.length];
+        const nextH = HEROES[(heroIdx + 1) % HEROES.length];
+        buildBatyr3D(prevH, -2.55, 0.0, -1.65, -menuSpin * 0.5 + 0.5, { time, scale: 0.8, menu: true });
+        buildBatyr3D(nextH,  2.55, 0.0, -1.65, -menuSpin * 0.5 - 0.5, { time, scale: 0.8, menu: true });
+      } else {
+        // Active 3D Battle Camera
+        cam.x = worldCamX + shX; cam.y = 3.55 + shY; cam.z = 8.4;
+        cam.tx = worldCamX; cam.ty = 0.85; cam.tz = -0.25;
+        cam.fov = Math.min(W * 1.15, H * 0.82);
+        updateCamMat();
+        drawSkyAndWeather();
+        drawRoad3D(worldCamX);
+
+        // Scrolling 3D Landmarks for this level
+        const lmStep = 7.5, startL = Math.floor((worldCamX - 16) / lmStep) * lmStep;
+        for (let lx = startL; lx < worldCamX + 18; lx += lmStep) {
+          buildLandmark3D(curMap.prop, lx, -5.8, Math.round(lx / lmStep));
+        }
+
+        // 3D Golden Finish Gate at end of level
+        if (Math.abs(levelLen - worldCamX) < 18) buildFinishGate3D(levelLen, time);
+
+        // 3D Pickups (spinning golden health meat/medallion)
+        pickups.forEach(p => {
+          const pm = M4.mul(M4.tr(p.x, 0.55 + Math.sin(time * 5) * 0.14, p.z), M4.ry(time * 3));
+          emitMesh(GEO.orb, pm, '#4ade80', { emissive: 0.65, spec: 0.9, stroke: false });
+        });
+
+        // 3D Batyr
+        if (player) {
+          const blink = player.invuln > 0 && Math.floor(time * 24) % 2 === 0;
+          const yaw = player.face >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          buildBatyr3D(curHero(), player.x, player.y, player.z, yaw, {
+            walk: player.walk, moving: player.moving, swing: player.swing,
+            combo: player.combo, flash: blink ? 1 : 0, time, scale: 1.0
+          });
+        }
+
+        // 3D Enemies
+        enemies.forEach(e => buildEnemy3D(e, time));
+
+        // 3D Arrows
+        arrows.forEach(a => {
+          const am = M4.mul(M4.tr(a.x, a.y, a.z), M4.rz(a.vx >= 0 ? -Math.PI / 2 : Math.PI / 2));
+          emitMesh(GEO.spearTip, am, '#fde047', { emissive: 0.85, stroke: false });
+        });
+      }
+
+      // Painter's depth sort (far -> near)
+      tris.sort((a, b) => b.z - a.z);
+      for (let i = 0; i < tris.length; i++) {
+        const t = tris[i];
+        if (t.shadow) {
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath(); ctx.ellipse(t.x, t.y, t.rx, t.ry, 0, 0, Math.PI * 2); ctx.fill();
+          continue;
+        }
+        ctx.globalAlpha = t.alpha;
+        ctx.fillStyle = t.fill;
+        ctx.beginPath(); ctx.moveTo(t.pts[0][0], t.pts[0][1]);
+        for (let k = 1; k < t.pts.length; k++) ctx.lineTo(t.pts[k][0], t.pts[k][1]);
+        ctx.closePath(); ctx.fill();
+        if (t.stroke) { ctx.strokeStyle = t.stroke; ctx.lineWidth = 0.85; ctx.stroke(); }
       }
       ctx.globalAlpha = 1;
 
-      ctx.fillStyle = b.road; ctx.fillRect(0, roadTop, W, roadBot - roadTop);
-      ctx.fillStyle = b.edge; ctx.fillRect(0, roadBot, W, H - roadBot);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, roadTop, W, 3);
-      // Map name watermark in sky
-      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(b.name, 12, 22);
-      ctx.textAlign = 'center';
-
-      if (player) {
-        // Golden finish gate
-        const finX = player.x + (levelLen - player.worldX);
-        if (finX > -80 && finX < W + 120) {
-          ctx.save(); ctx.translate(finX, (roadTop + roadBot) / 2);
-          ctx.fillStyle = '#f59e0b'; ctx.fillRect(-38, -110, 76, 18);
-          ctx.fillStyle = '#92400e'; ctx.fillRect(-32, -92, 12, 110); ctx.fillRect(20, -92, 12, 110);
-          ctx.fillStyle = '#111827'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('🏁 ФИНИШ', 0, -97); ctx.restore();
-        }
-        // Depth-sort entities by Z for true 2.5D Battletoads look!
-        const list = [
-          ...enemies.map(e => ({ z: e.z, fn: () => drawEnemy(e) })),
-          { z: player.z, fn: drawBatyr }
-        ].sort((a, b) => a.z - b.z);
-        list.forEach(it => it.fn());
-
-        pickups.forEach(p => { ctx.font = '22px sans-serif'; ctx.fillText('🍖', p.x - 11, p.z); });
+      // 3D-projected Slash Arcs, Enemy HP Bars, Particles, Damage Numbers
+      if (!isMenu) {
+        enemies.forEach(e => {
+          if (e.hp < e.maxHp && e.type !== 'dragon') {
+            const p = project(e.x, e.type === 'dau' ? 3.1 : 2.2, e.z);
+            if (p) {
+              ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(p[0] - 18, p[1], 36, 5);
+              ctx.fillStyle = '#ef4444'; ctx.fillRect(p[0] - 18, p[1], 36 * Math.max(0, e.hp / e.maxHp), 5);
+            }
+          }
+        });
         slashes.forEach(s => {
-          ctx.save(); ctx.translate(s.x, s.y); ctx.globalAlpha = Math.max(0, s.life);
-          ctx.strokeStyle = s.color; ctx.lineWidth = s.finisher ? 13 : 6;
-          if (s.type === 'ring') { ctx.beginPath(); ctx.arc(0, 0, s.r * (1.1 - s.life * 0.4), 0, Math.PI * 2); ctx.stroke(); }
-          else { ctx.scale(s.face, 1); ctx.beginPath(); ctx.arc(0, 0, s.r * 0.65, -1.0, 1.0); ctx.stroke(); }
+          const p = project(s.x, s.y, s.z);
+          if (!p) return;
+          const sr = (s.r * cam.fov) / p[2];
+          ctx.save(); ctx.translate(p[0], p[1]); ctx.globalAlpha = Math.max(0, s.life);
+          ctx.strokeStyle = s.color; ctx.lineWidth = s.fin ? 12 : 6;
+          if (s.ring) {
+            ctx.beginPath(); ctx.ellipse(0, 0, sr * (1.15 - s.life * 0.45), sr * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+          } else {
+            ctx.scale(s.face, 1); ctx.beginPath(); ctx.arc(0, 0, sr * 0.6, -1.0, 1.0); ctx.stroke();
+          }
           ctx.restore();
         });
-        ctx.strokeStyle = '#f3e8ff'; ctx.lineWidth = 3;
-        arrows.forEach(a => { ctx.beginPath(); ctx.moveTo(a.x, a.z - 32); ctx.lineTo(a.x - a.vx * 2, a.z - 32); ctx.stroke(); });
-        particles.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
-        ctx.globalAlpha = 1;
-        ctx.textAlign = 'center';
-        texts.forEach(t => {
-          ctx.globalAlpha = Math.max(0, t.life); ctx.fillStyle = t.color;
-          ctx.font = t.big ? '900 18px sans-serif' : 'bold 13px sans-serif';
-          ctx.fillText(t.t, t.x, t.y);
+        particles.forEach(pt => {
+          const p = project(pt.x, pt.y, pt.z); if (!p) return;
+          ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(p[0], p[1], pt.sz, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1; ctx.textAlign = 'center';
+        texts.forEach(tx => {
+          const p = project(tx.x, tx.y, tx.z); if (!p) return;
+          ctx.globalAlpha = Math.max(0, tx.life);
+          ctx.font = tx.big ? '900 20px sans-serif' : '800 14px sans-serif';
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 4; ctx.strokeText(tx.t, p[0], p[1]);
+          ctx.fillStyle = tx.color; ctx.fillText(tx.t, p[0], p[1]);
         });
         ctx.globalAlpha = 1;
       }
-      ctx.restore();
+
+      drawWeatherOverlay();
     }
 
-    function loop() { update(); draw(); requestAnimationFrame(loop); }
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
 
-    document.getElementById('carPrev').onclick = () => { heroIdx = (heroIdx - 1 + HEROES.length) % HEROES.length; persist(); renderCarousel(); };
-    document.getElementById('carNext').onclick = () => { heroIdx = (heroIdx + 1) % HEROES.length; persist(); renderCarousel(); };
-    document.getElementById('langBtn').onclick = () => { langIdx = (langIdx + 1) % LANGS.length; applyLang(); };
+    // =========================================================================
+    //  CONTROLS & EVENTS
+    // =========================================================================
+    document.getElementById('carPrev').onclick = () => { SFX.ui(); heroIdx = (heroIdx - 1 + HEROES.length) % HEROES.length; persist(); updateHeroCard(); };
+    document.getElementById('carNext').onclick = () => { SFX.ui(); heroIdx = (heroIdx + 1) % HEROES.length; persist(); updateHeroCard(); };
+    document.getElementById('langBtn').onclick = () => { SFX.ui(); langIdx = (langIdx + 1) % LANGS.length; applyLang(); };
+    document.getElementById('sndBtn').onclick = () => { SFX.on = !SFX.on; document.getElementById('sndBtn').textContent = SFX.on ? '🔊' : '🔇'; };
     document.getElementById('playBtn').onclick = () => startLevel(state.selectedLvl);
-    document.getElementById('freeCoinBtn').onclick = () => { state.coins += 150; persist(); renderMenu(); };
-    document.getElementById('atkBtn').onclick = attack;
-    document.getElementById('jmpBtn').onclick = jump;
-    document.getElementById('ultBtn').onclick = useUlt;
+    document.getElementById('toMenuBtn').onclick = backToMenu;
+    document.getElementById('freeCoinBtn').onclick = () => { state.coins += 150; persist(); SFX.win(); updateHeroCard(); };
+    document.getElementById('atkBtn').addEventListener('pointerdown', e => { e.preventDefault(); attack(); });
+    document.getElementById('jmpBtn').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
+    document.getElementById('ultBtn').addEventListener('pointerdown', e => { e.preventDefault(); useUlt(); });
+
+    // Drag canvas in Menu to spin 3D batyr freely!
+    cv.addEventListener('pointerdown', e => { if (state.screen === 'menu') { menuDrag = true; menuLastX = e.clientX; } });
+    window.addEventListener('pointermove', e => { if (menuDrag && state.screen === 'menu') { menuSpin += (e.clientX - menuLastX) * 0.015; menuLastX = e.clientX; } });
+    window.addEventListener('pointerup', () => { menuDrag = false; });
 
     window.addEventListener('keydown', e => {
       keys[e.code] = true;
-      if (e.code === 'Space') jump();
-      if (e.code === 'KeyJ' || e.code === 'Enter') attack();
-      if (e.code === 'KeyE') useUlt();
+      if (state.screen === 'play') {
+        if (e.code === 'Space') jump();
+        if (e.code === 'KeyJ' || e.code === 'Enter') attack();
+        if (e.code === 'KeyE') useUlt();
+      }
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
 
+    // Virtual analog joystick (multi-touch safe)
     (() => {
       const base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob'), MAX = 42;
       const move = e => {
@@ -681,13 +1443,13 @@
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       };
       const end = e => { if (joy.id !== e.pointerId) return; joy.active = false; joy.id = null; joy.x = 0; joy.y = 0; knob.style.transform = 'translate(-50%, -50%)'; };
-      base.addEventListener('pointerdown', e => { e.preventDefault(); joy.active = true; joy.id = e.pointerId; try { base.setPointerCapture(e.pointerId); } catch (_) {} move(e); });
+      base.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); joy.active = true; joy.id = e.pointerId; try { base.setPointerCapture(e.pointerId); } catch (_) {} move(e); });
       base.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) { e.preventDefault(); move(e); } });
-      base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+      base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end); base.addEventListener('lostpointercapture', end);
     })();
 
     renderMenu();
-    loop();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
