@@ -100,11 +100,14 @@ window.DALA_ASSETS = (() => {
   // Attach a real weapon/shield GLB into the character's actual animated hand bone socket!
   async function attachWeapon(root, boneName, url, rotOffset = [0, 0, 0], posOffset = [0, 0, 0], scale = 1.0) {
     if (!url) return null;
+    const isRight = boneName.endsWith('.r') || /right/i.test(boneName);
     const noDot = boneName.replace(/\./g, '');
-    const bone = root.getObjectByName(boneName)
-      || root.getObjectByName(noDot)
-      || root.getObjectByName(boneName.replace('slot', ''))
-      || root.getObjectByName(noDot.replace('slot', ''));
+    const candidates = [
+      boneName, noDot, boneName.replace('slot', ''), noDot.replace('slot', ''),
+      ...(isRight ? ['mixamorigRightHand', 'RightHand', 'WristR', 'Wrist.R'] : ['mixamorigLeftHand', 'LeftHand', 'WristL', 'Wrist.L'])
+    ];
+    let bone = null;
+    for (const c of candidates) { bone = root.getObjectByName(c); if (bone) break; }
     if (!bone) return null;
     const gltf = await loadGLTF(url);
     const wep = gltf.scene.clone(true);
